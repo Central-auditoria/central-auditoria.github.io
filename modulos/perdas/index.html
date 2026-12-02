@@ -319,6 +319,59 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
   .enc-conditional.show{display:block}
   @media(max-width:600px){.enc-card{padding:20px}.enc-meta{grid-template-columns:1fr}}
 
+
+/* ===== Visual limpo (Entrada e barra superior) ===== */
+.app{margin-top:14px}
+.toolbar{padding:14px 18px!important;display:block!important}
+.tb-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tb-title{color:var(--navy);font-size:18px}
+.tb-top .status{flex:1;min-width:180px;color:var(--muted);font-size:13px}
+.tb-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #e6edf3}
+.toolbar .nav{margin-top:0!important}
+.toolbar button{padding:9px 14px;font-size:13px;border-radius:9px}
+.tb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.more{position:relative}
+.more summary{list-style:none;cursor:pointer;background:#edf3f8;color:var(--text);padding:9px 14px;border-radius:9px;font-weight:700;font-size:13px}
+.more summary::-webkit-details-marker{display:none}
+.more[open] summary{background:#dfe9f1}
+.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1px solid #dbe4eb;border-radius:12px;box-shadow:0 14px 34px #0a233a26;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:230px}
+.more-menu button{background:transparent!important;text-align:left;width:100%;font-weight:600}
+.more-menu button:hover{background:#eef4f9!important}
+
+#p1 .entry-panel{padding:20px!important;border-radius:16px!important;margin:12px 0!important;box-shadow:0 4px 16px #17324d0a!important}
+#p1 h2{font-size:17px!important;margin:0!important;color:var(--navy)}
+#p1 .sub{font-size:12.5px;color:var(--muted)}
+.data-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.data-label{font-size:11px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;color:#5b7488;margin:18px 0 8px;padding-top:14px;border-top:1px solid #e8eff4}
+.data-title+.data-label{border-top:0;padding-top:0;margin-top:0}
+#p1 .form-grid{gap:12px}
+#p1 .field input{height:42px}
+#p1 .field label{font-size:11px}
+#p1 .entry-card{padding:14px}
+#p1 .result-entry-grid{gap:12px}
+#p1 .pastebox{min-height:110px!important}
+#p1 .paste-card{padding:14px!important}
+#p1 .paste-head h3{font-size:15px!important}
+#p1 .entry-footer{margin-top:14px}
+.entry-tip small{font-size:12px}
+
+/* Importação: compacta e em linha */
+.plat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.import-plat .plat-ordem{margin:0;border:0;padding:0;background:transparent;max-width:100%}
+.import-plat .plat-ordem summary{font-size:12px;color:#5b7488;font-weight:700}
+.import-plat .plat-ordem[open]{flex-basis:100%;border:1px solid #d3e1ea;border-radius:12px;padding:10px 12px;background:#f8fbfd}
+.plat-entry{display:flex;gap:12px;align-items:stretch}
+.plat-entry textarea{flex:1;min-height:76px!important;height:76px;font-size:12px}
+.plat-entry-actions{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.plat-entry-actions button{white-space:nowrap}
+#plataformaLer{display:none}
+.import-plat .plat-resumo{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#edf8f2;border:1px solid #b9dec9;color:#17613c;border-radius:12px;padding:10px 14px;font-weight:700;font-size:13px}
+.import-plat.plat-done .plat-head,.import-plat.plat-done .plat-entry,.import-plat.plat-done #plataformaPreview,.import-plat.plat-done #plataformaStatus{display:none}
+.import-plat .plat-comp{margin:8px 0;border:1px solid #e3ebf1;border-radius:10px;padding:6px 12px}
+.import-plat .plat-comp>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#0a4a78}
+.import-plat .plat-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.import-plat .plat-chips span{background:#eef4f9;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700;color:var(--navy)}
+@media(max-width:720px){.plat-entry{flex-direction:column}.plat-entry-actions{flex-direction:row}.more-menu{right:auto;left:0}}
 </style></head><body>
 <div class="central-navigation">
   <a class="central-home-btn" href="../../central/" title="Voltar à página inicial da Central">
@@ -326,20 +379,19 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
   </a>
 </div>
 
-<div class="app"><div class="toolbar"><strong style="color:var(--navy);font-size:18px">Painel de Auditoria de Perdas</strong><span class="status" id="status">Preencha os dados e importe as duas bases Procfit.</span><div class="nav">
-<button class="secondary active" data-page="p1">1. Entrada</button><button class="secondary" data-page="p2">2. Painel</button><button class="secondary" data-page="p3">3. Análise</button><button class="primary" id="export">Exportar JPEG</button><button class="secondary" id="exportCurrentXlsx">📊 Divergências Atual — Excel/LibreOffice</button><button class="secondary" id="exportPdf">📄 Exportar painel em PDF</button><button class="secondary" id="share">📱 Compartilhar JPEG</button><button class="secondary" id="emailBtn">📧 Enviar por e-mail</button><button class="secondary" id="openReports">📂 Meus relatórios</button><button class="secondary" id="saveReport">💾 Salvar relatório</button><button class="primary" id="finalizeReport">🔒 Finalizar relatório</button><button class="secondary" id="reset">Limpar</button><span class="report-lock-status" id="reportLockStatus">🟡 Em andamento</span></div></div>
+<div class="app"><div class="toolbar">
+<div class="tb-top"><strong class="tb-title">Painel de Auditoria de Perdas</strong><span class="status" id="status">Preencha os dados e importe as duas bases Procfit.</span><span class="report-lock-status" id="reportLockStatus">🟡 Em andamento</span></div>
+<div class="tb-bar">
+<div class="nav tabs"><button class="secondary active" data-page="p1">1. Entrada</button><button class="secondary" data-page="p2">2. Painel</button><button class="secondary" data-page="p3">3. Análise</button></div>
+<div class="tb-actions">
+<button class="secondary" id="openReports">📂 Meus relatórios</button><button class="secondary" id="saveReport">💾 Salvar</button><button class="primary" id="finalizeReport">🔒 Finalizar</button>
+<details class="more"><summary>Mais ▾</summary><div class="more-menu">
+<button class="secondary" id="export">Exportar JPEG</button><button class="secondary" id="exportPdf">📄 Painel em PDF</button><button class="secondary" id="exportCurrentXlsx">📊 Divergências (Excel)</button><button class="secondary" id="share">📱 Compartilhar JPEG</button><button class="secondary" id="emailBtn">📧 Enviar por e-mail</button><button class="secondary" id="reset">Limpar relatório</button>
+</div></details>
+</div></div></div>
 <section class="page active" id="p1">
   <div id="readonlyNotice" class="readonly-note" style="display:none">🔒 Este relatório foi finalizado e está somente para consulta. Os dados registrados não podem mais ser alterados.</div>
-  <div class="entry-hero">
-    <div>
-      <div class="entry-kicker">RELATÓRIO DE AUDITORIA DE PERDAS</div>
-      <h2>Preparação da auditoria</h2>
-      <p>Preencha os dados da filial e cole as duas bases do Procfit. O painel fará o tratamento automaticamente.</p>
-    </div>
-    <div class="entry-progress"><span>ETAPA 1</span><b>Dados da auditoria</b></div>
-  </div>
-
-  <div class="panel entry-panel import-plat">
+  <div class="panel entry-panel import-plat" id="platPanel">
     <style>
       .import-plat .plat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
       .import-plat .plat-grid label{font-size:12px;font-weight:800;color:#3b5063;display:block;margin-bottom:4px}
@@ -355,52 +407,40 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
       .import-plat .plat-ordem-grid label{font-size:11px;font-weight:800;color:#526579;margin-bottom:3px;display:block}
       @media(max-width:720px){.import-plat .plat-grid{grid-template-columns:1fr}}
     </style>
-    <div class="panel-title-row">
-      <div class="section-icon">⚡</div>
-      <div><h2>Importar da plataforma</h2><div class="sub">Na plataforma, abra a filial em <b>Inventário</b>, selecione o título da filial e a tabela de ciclos, copie e cole abaixo. Os campos serão preenchidos para você revisar.</div></div>
+    <div class="plat-head">
+      <div><h2>Importar da plataforma</h2><div class="sub">Copie o título da filial e a tabela de ciclos em <b>Inventário</b> e cole abaixo. A leitura é automática.</div></div>
+      <details class="plat-ordem" id="platOrdemBox">
+        <summary>⚙ Ordem das colunas</summary>
+        <p class="sub" style="margin:8px 0">Da esquerda para a direita, qual coluna da plataforma cada posição representa (usada quando a cópia não traz o cabeçalho). Fica salva neste navegador.</p>
+        <div id="platOrdem" class="plat-ordem-grid"></div>
+        <div class="actions-row" style="margin-top:8px"><button class="secondary" type="button" id="platOrdemMais">+ Coluna</button><button class="secondary" type="button" id="platOrdemMenos">− Coluna</button><button class="secondary" type="button" id="platOrdemPadrao">Restaurar padrão</button></div>
+        <div id="platOrdemAviso" class="plat-warn" style="display:none"></div>
+      </details>
     </div>
-    <textarea class="pastebox" id="plataformaPaste" style="min-height:110px" placeholder="Cole aqui o texto copiado da plataforma (título da filial + tabela com os ciclos)…"></textarea>
-    <details class="plat-ordem" id="platOrdemBox">
-      <summary>Ordem das colunas copiadas (usada quando a cópia não traz o cabeçalho)</summary>
-      <p class="sub" style="margin:8px 0">Informe, da esquerda para a direita, qual coluna da plataforma cada posição representa. A configuração fica salva neste navegador. Use <b>Ignorar</b> para colunas que você não usa.</p>
-      <div id="platOrdem" class="plat-ordem-grid"></div>
-      <div class="actions-row" style="margin-top:8px"><button class="secondary" type="button" id="platOrdemMais">+ Coluna</button><button class="secondary" type="button" id="platOrdemMenos">− Coluna</button><button class="secondary" type="button" id="platOrdemPadrao">Restaurar padrão</button></div>
-      <div id="platOrdemAviso" class="plat-warn" style="display:none"></div>
-    </details>
+    <div class="plat-entry">
+      <textarea class="pastebox" id="plataformaPaste" placeholder="Cole aqui o texto copiado da plataforma…"></textarea>
+      <div class="plat-entry-actions"><button class="secondary" id="plataformaLer" type="button">Ler dados</button><button class="primary" id="plataformaAplicar" type="button" disabled>Aplicar nos campos</button></div>
+    </div>
     <div class="import-status" id="plataformaStatus"></div>
     <div id="plataformaPreview"></div>
-    <div class="actions-row"><button class="secondary" id="plataformaLer" type="button">Ler dados</button><button class="primary" id="plataformaAplicar" type="button" disabled>Aplicar nos campos</button></div>
+    <div class="plat-resumo" id="plataformaResumo" style="display:none"><span id="plataformaResumoTexto"></span><button class="secondary" type="button" id="plataformaNova">Importar outra</button></div>
   </div>
 
-  <div class="panel entry-panel">
-    <div class="panel-title-row">
-      <div class="section-icon">01</div>
-      <div><h2>Identificação</h2><div class="sub">Informações que aparecerão no relatório.</div></div>
-    </div>
+  <div class="panel entry-panel data-panel">
+    <div class="data-title"><h2>Dados da auditoria</h2><span class="sub">O Resultado Geral e o Resultado Final são calculados automaticamente.</span></div>
+    <div class="data-label">Identificação</div>
     <div class="form-grid form-grid-ident">
       <div class="field field-feature field-wide"><label>FILIAL — NÚMERO E NOME</label><input id="filial" placeholder="Ex.: 973 — CD Colombo"></div>
       <div class="field field-wide"><label>GESTOR — MATRÍCULA - NOME</label><input id="gestor" placeholder="Ex.: 12345 - João da Silva"></div>
       <div class="field field-wide"><label>AUDITOR — MATRÍCULA - NOME</label><input id="auditor" placeholder="Ex.: 12345 - João da Silva"></div>
     </div>
-  </div>
-
-  <div class="panel entry-panel">
-    <div class="panel-title-row">
-      <div class="section-icon">02</div>
-      <div><h2>Ciclos e meta</h2><div class="sub">Defina os períodos que serão comparados.</div></div>
-    </div>
+    <div class="data-label">Ciclos e meta</div>
     <div class="form-grid cycle-entry-grid">
       <div class="field field-cycle current-field"><label>CICLO ATUAL</label><input id="cicloAtual" placeholder="Ex.: 2026-03"></div>
       <div class="field field-cycle previous-field"><label>CICLO ANTERIOR</label><input id="cicloAnt" placeholder="Ex.: 2026-02"></div>
       <div class="field field-meta"><label>META</label><input id="meta" value="0,60%" placeholder="0,60%"></div>
     </div>
-  </div>
-
-  <div class="panel entry-panel">
-    <div class="panel-title-row">
-      <div class="section-icon">03</div>
-      <div><h2>Resultados dos ciclos</h2><div class="sub">Informe os valores disponíveis. O Resultado Geral e o Resultado Final atual são calculados automaticamente.</div></div>
-    </div>
+    <div class="data-label">Resultados dos ciclos</div>
     <div class="result-entry-grid">
       <div class="entry-card current-card">
         <div class="entry-card-head"><span class="mini-tag">CICLO ATUAL</span><span class="entry-dot"></span></div>
@@ -417,26 +457,23 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
   </div>
 
   <div class="panel entry-panel base-entry-panel">
-    <div class="panel-title-row">
-      <div class="section-icon">04</div>
-      <div><h2>Bases de divergências Procfit</h2><div class="sub">Copie a tabela no Procfit e cole diretamente nos campos abaixo. Nenhum arquivo intermediário é necessário.</div></div>
-    </div>
+    <div class="data-title"><h2>Bases de divergências Procfit</h2><span class="sub">Copie a tabela no Procfit (Ctrl+C) e cole nos campos (Ctrl+V).</span></div>
     <div class="import-grid">
       <div class="drop paste-card current-paste">
         <div class="paste-head"><div class="paste-badge">ATUAL</div><h3>Ciclo atual</h3></div>
-        <p><strong>Ctrl+C</strong> no Procfit e depois <strong>Ctrl+V</strong> aqui.</p>
+        
         <textarea class="pastebox" id="baseAtualPaste" placeholder="Cole aqui a Base de Divergências do Procfit..."></textarea>
         <div class="import-status" id="baseAtualStatus"></div>
       </div>
       <div class="drop paste-card previous-paste">
         <div class="paste-head"><div class="paste-badge">ANTERIOR</div><h3>Ciclo anterior</h3></div>
-        <p>Use a base do inventário anterior para comparação.</p>
+        
         <textarea class="pastebox" id="baseAntPaste" placeholder="Cole aqui a Base de Divergências do ciclo anterior..."></textarea>
         <div class="import-status" id="baseAntStatus"></div>
       </div>
     </div>
     <div class="entry-footer">
-      <div class="entry-tip"><span>✓</span><div><b>Pronto para processar?</b><small>O painel identifica falta, sobra e valores automaticamente.</small></div></div>
+      <div class="entry-tip"><small>O painel identifica falta, sobra e valores automaticamente.</small></div>
       <div class="actions-row"><button class="secondary" id="processBases">Processar bases</button><button class="primary" id="generate">Gerar painel</button></div>
     </div>
   </div>
@@ -1750,11 +1787,17 @@ function renderTabela(){
     const muda = atualVal !== novo;
     return `<tr><td>${escH(ROTULOS[k])}</td><td>${escH(atualVal || '—')}</td><td class="${muda ? 'changed' : ''}">${escH(novo)}</td></tr>`;
   }).join('');
-  el('platTabela').innerHTML = `<table><thead><tr><th>Campo</th><th>Hoje no relatório</th><th>Será preenchido com</th></tr></thead><tbody>${linhas}</tbody></table>`;
+  const chips = [
+    campos.filial, atual && `${atual.rotulo} × ${anterior ? anterior.rotulo : '—'}`,
+    campos.fatAtual && `Fat. ${campos.fatAtual}`, campos.indAtual && `V+D ${campos.indAtual}`, campos.meta && `Meta ${campos.meta}`
+  ].filter(Boolean).map(t => `<span>${escH(t)}</span>`).join('');
+  let conf = '';
   if(atual?.lido){
-    const conf = atual.lido.map((x, i) => `<tr><td>${i + 1}</td><td>${escH(x.campo ? CAMPOS[x.campo] : 'Ignorar')}</td><td>${escH(x.valor)}</td></tr>`).join('');
-    el('platTabela').innerHTML += `<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">Conferir como li a linha do ciclo ${escH(atual.rotulo)}</summary><table><thead><tr><th>Posição</th><th>Coluna configurada</th><th>Valor colado</th></tr></thead><tbody>${conf}</tbody></table></details>`;
+    const linhasConf = atual.lido.map((x, i) => `<tr><td>${i + 1}</td><td>${escH(x.campo ? CAMPOS[x.campo] : 'Ignorar')}</td><td>${escH(x.valor)}</td></tr>`).join('');
+    conf = `<details class="plat-comp"><summary>Conferir como li a linha do ciclo ${escH(atual.rotulo)}</summary><table><thead><tr><th>Posição</th><th>Coluna configurada</th><th>Valor colado</th></tr></thead><tbody>${linhasConf}</tbody></table></details>`;
   }
+  el('platTabela').innerHTML = `<div class="plat-chips">${chips}</div>
+    <details class="plat-comp"><summary>Ver comparação campo a campo</summary><table><thead><tr><th>Campo</th><th>Hoje no relatório</th><th>Será preenchido com</th></tr></thead><tbody>${linhas}</tbody></table></details>${conf}`;
   const avisos = [...parsed.avisos];
   if(!parsed.filial) avisos.push('O título da filial não foi encontrado no texto: o campo Filial não será alterado.');
   if(atual && !anterior) avisos.push('Nenhum ciclo anterior selecionado: os campos do ciclo anterior não serão alterados.');
@@ -1775,7 +1818,7 @@ function ler(){
     setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa com cabeçalho). Sem cabeçalho, ajuste a ordem das colunas no quadro acima (padrão: ' + COLUNAS_ESPERADAS + ').', true);
     return;
   }
-  setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira abaixo e clique em "Aplicar nos campos".`);
+  setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira e clique em "Aplicar nos campos".`);
   renderPreview();
 }
 
@@ -1790,11 +1833,37 @@ function aplicar(){
     campo.dispatchEvent(new Event('input', { bubbles:true }));
     campo.dispatchEvent(new Event('change', { bubbles:true }));
   });
-  setStatus('Campos preenchidos. Revise os valores antes de gerar o painel.');
-  renderTabela();
+  setStatus('');
+  const resumo = [campos.filial, atual && `${atual.rotulo}${anterior ? ' × ' + anterior.rotulo : ''}`].filter(Boolean).join(' · ');
+  el('plataformaResumoTexto').textContent = '✓ Dados importados' + (resumo ? ': ' + resumo : '') + '. Revise os campos abaixo.';
+  el('plataformaResumo').style.display = '';
+  el('platPanel').classList.add('plat-done');
 }
 
+// menu "Mais": fecha ao clicar fora ou ao escolher uma ação
+document.addEventListener('click', ev => {
+  const menu = document.querySelector('.more[open]');
+  if(menu && (!menu.contains(ev.target) || ev.target.closest('.more-menu button'))) menu.removeAttribute('open');
+});
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape') document.querySelector('.more[open]')?.removeAttribute('open'); });
 el('plataformaLer').addEventListener('click', ler);
+el('plataformaNova').addEventListener('click', () => {
+  el('platPanel').classList.remove('plat-done');
+  el('plataformaResumo').style.display = 'none';
+  el('plataformaPaste').value = '';
+  el('plataformaPreview').innerHTML = '';
+  el('plataformaAplicar').disabled = true;
+  parsed = null;
+  setStatus('');
+  el('plataformaPaste').focus();
+});
+// leitura automática ao colar/digitar (sem precisar clicar em "Ler dados")
+let platTimer = null;
+el('plataformaPaste').addEventListener('input', () => {
+  clearTimeout(platTimer);
+  if(!el('plataformaPaste').value.trim()){ el('plataformaPreview').innerHTML=''; el('plataformaAplicar').disabled = true; setStatus(''); return; }
+  platTimer = setTimeout(ler, 350);
+});
 el('plataformaAplicar').addEventListener('click', aplicar);
 
 // ---- Gestor: preenche pelo cadastro da filial quando o campo está vazio ----
