@@ -339,6 +339,28 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
     <div class="entry-progress"><span>ETAPA 1</span><b>Dados da auditoria</b></div>
   </div>
 
+  <div class="panel entry-panel import-plat">
+    <style>
+      .import-plat .plat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+      .import-plat .plat-grid label{font-size:12px;font-weight:800;color:#3b5063;display:block;margin-bottom:4px}
+      .import-plat select{width:100%;padding:10px;border:1px solid #cbd7e2;border-radius:9px;background:#fff;font:inherit}
+      .import-plat table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+      .import-plat th,.import-plat td{text-align:left;padding:7px 9px;border-bottom:1px solid #e8edf2}
+      .import-plat th{font-size:11px;text-transform:uppercase;color:#526579;background:#f6f9fc}
+      .import-plat td.changed{background:#fff8e1;font-weight:800}
+      .import-plat .plat-warn{background:#fff8e7;border:1px solid #f1d69b;color:#76551a;border-radius:9px;padding:8px 10px;margin:6px 0;font-size:13px}
+      @media(max-width:720px){.import-plat .plat-grid{grid-template-columns:1fr}}
+    </style>
+    <div class="panel-title-row">
+      <div class="section-icon">⚡</div>
+      <div><h2>Importar da plataforma</h2><div class="sub">Na plataforma, abra a filial em <b>Inventário</b>, selecione o título da filial e a tabela de ciclos, copie e cole abaixo. Os campos serão preenchidos para você revisar.</div></div>
+    </div>
+    <textarea class="pastebox" id="plataformaPaste" style="min-height:110px" placeholder="Cole aqui o texto copiado da plataforma (título da filial + tabela com os ciclos)…"></textarea>
+    <div class="import-status" id="plataformaStatus"></div>
+    <div id="plataformaPreview"></div>
+    <div class="actions-row"><button class="secondary" id="plataformaLer" type="button">Ler dados</button><button class="primary" id="plataformaAplicar" type="button" disabled>Aplicar nos campos</button></div>
+  </div>
+
   <div class="panel entry-panel">
     <div class="panel-title-row">
       <div class="section-icon">01</div>
@@ -629,7 +651,7 @@ function restoreReportSnapshot(snapshot,status='em_andamento'){
 function setEntryReadOnly(readonly){
   const ids=['filial','gestor','auditor','cicloAtual','cicloAnt','meta','fatAtual','indAtual','fatAnt','indAnt','resAntInput','baseAtualPaste','baseAntPaste'];
   ids.forEach(id=>{const el=$(id); if(!el) return; el.readOnly=readonly; el.disabled=false; el.classList.toggle('readonly-field',readonly);});
-  ['processBases','generate'].forEach(id=>{const el=$(id); if(!el) return; el.disabled=readonly; el.classList.toggle('readonly-button',readonly);});
+  ['processBases','generate','plataformaLer','plataformaAplicar'].forEach(id=>{const el=$(id); if(!el) return; el.disabled=readonly; el.classList.toggle('readonly-button',readonly);});
 }
 
 function setPanelReadOnly(readonly){
@@ -1623,4 +1645,127 @@ render({filial:'—',gestor:'—',matriculaGestor:'',auditor:'—',cicloAtual:'�
     </div>
   </section>
 </div>
+<script type="module">
+import { parsePlataforma, paraCamposRelatorio, COLUNAS_ESPERADAS } from '../../js/plataforma-parser.js';
+
+const el = id => document.getElementById(id);
+const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROTULOS = {
+  filial:'Filial', cicloAtual:'Ciclo atual', fatAtual:'Faturamento (atual)', indAtual:'Vencidos + Danificados (atual)', meta:'Meta',
+  cicloAnt:'Ciclo anterior', fatAnt:'Faturamento (anterior)', indAnt:'Vencidos + Danificados (anterior)', resAntInput:'Indicador operacional (anterior)'
+};
+let parsed = null;
+
+function podeEditar(){ return typeof window.ensureEditable === 'function' ? window.ensureEditable() : true; }
+function setStatus(msg, erro=false){ const s = el('plataformaStatus'); s.textContent = msg || ''; s.style.color = erro ? '#b42318' : ''; }
+
+function escolhidos(){
+  const a = parsed.ciclos.find(c => c.codigo === el('platSelAtual')?.value) || parsed.ciclos[0] || null;
+  const p = parsed.ciclos.find(c => c.codigo === el('platSelAnt')?.value) || null;
+  return { atual: a, anterior: p };
+}
+
+function renderPreview(){
+  const box = el('plataformaPreview');
+  if(!parsed || !parsed.ciclos.length){ box.innerHTML=''; el('plataformaAplicar').disabled = true; return; }
+  const sel = el('platSelAtual')?.value;
+  const optsAtual = parsed.ciclos.map(c => `<option value="${escH(c.codigo)}">${escH(c.rotulo)} (${escH(c.codigo)})</option>`).join('');
+  const antPadrao = el('platSelAnt')?.value;
+  const optsAnt = '<option value="">— não preencher —</option>' + parsed.ciclos.map(c => `<option value="${escH(c.codigo)}">${escH(c.rotulo)} (${escH(c.codigo)})</option>`).join('');
+  if(!el('platSelAtual')){
+    box.innerHTML = `<div class="plat-grid"><div><label for="platSelAtual">Ciclo atual</label><select id="platSelAtual">${optsAtual}</select></div>
+      <div><label for="platSelAnt">Ciclo anterior</label><select id="platSelAnt">${optsAnt}</select></div></div><div id="platTabela"></div><div id="platAvisos"></div>`;
+    el('platSelAnt').value = parsed.ciclos[1]?.codigo || '';
+    el('platSelAtual').addEventListener('change', () => {
+      // sugere o ciclo imediatamente anterior ao escolhido
+      const i = parsed.ciclos.findIndex(c => c.codigo === el('platSelAtual').value);
+      el('platSelAnt').value = parsed.ciclos[i + 1]?.codigo || '';
+      renderTabela();
+    });
+    el('platSelAnt').addEventListener('change', renderTabela);
+  }
+  renderTabela();
+}
+
+function renderTabela(){
+  const { atual, anterior } = escolhidos();
+  const campos = paraCamposRelatorio(parsed, atual, anterior);
+  const linhas = Object.keys(ROTULOS).filter(k => k in campos).map(k => {
+    const atualVal = (el(k)?.value || '').trim();
+    const novo = campos[k];
+    const muda = atualVal !== novo;
+    return `<tr><td>${escH(ROTULOS[k])}</td><td>${escH(atualVal || '—')}</td><td class="${muda ? 'changed' : ''}">${escH(novo)}</td></tr>`;
+  }).join('');
+  el('platTabela').innerHTML = `<table><thead><tr><th>Campo</th><th>Hoje no relatório</th><th>Será preenchido com</th></tr></thead><tbody>${linhas}</tbody></table>`;
+  const avisos = [...parsed.avisos];
+  if(!parsed.filial) avisos.push('O título da filial não foi encontrado no texto: o campo Filial não será alterado.');
+  if(atual && !anterior) avisos.push('Nenhum ciclo anterior selecionado: os campos do ciclo anterior não serão alterados.');
+  el('platAvisos').innerHTML = avisos.map(a => `<div class="plat-warn">${escH(a)}</div>`).join('');
+  el('plataformaAplicar').disabled = !atual;
+}
+
+function ler(){
+  if(!podeEditar()) return;
+  const texto = el('plataformaPaste').value;
+  if(!texto.trim()){ setStatus('Cole o texto copiado da plataforma.', true); return; }
+  parsed = parsePlataforma(texto);
+  el('plataformaPreview').innerHTML = '';
+  if(!parsed.ciclos.length){
+    const avisosErro = parsed.avisos.join(' ');
+    parsed = null;
+    el('plataformaAplicar').disabled = true;
+    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa). Sem cabeçalho, use a ordem: ' + COLUNAS_ESPERADAS + '.', true);
+    return;
+  }
+  setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira abaixo e clique em "Aplicar nos campos".`);
+  renderPreview();
+}
+
+function aplicar(){
+  if(!parsed || !podeEditar()) return;
+  const { atual, anterior } = escolhidos();
+  const campos = paraCamposRelatorio(parsed, atual, anterior);
+  Object.entries(campos).forEach(([id, valor]) => {
+    const campo = el(id);
+    if(!campo) return;
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input', { bubbles:true }));
+    campo.dispatchEvent(new Event('change', { bubbles:true }));
+  });
+  setStatus('Campos preenchidos. Revise os valores antes de gerar o painel.');
+  renderTabela();
+}
+
+el('plataformaLer').addEventListener('click', ler);
+el('plataformaAplicar').addEventListener('click', aplicar);
+
+// ---- Gestor: preenche pelo cadastro da filial quando o campo está vazio ----
+async function preencherGestor(){
+  const gestor = el('gestor');
+  if(!gestor || gestor.value.trim() || typeof supabaseClient === 'undefined') return;
+  const m = String(el('filial').value || '').match(/^\s*(\d{1,4})\b/);
+  if(!m) return;
+  const { data, error } = await supabaseClient.from('filiais').select('gestor_nome,gestor_matricula').eq('codigo', Number(m[1])).maybeSingle();
+  if(error || !data?.gestor_nome || gestor.value.trim()) return;
+  gestor.value = data.gestor_matricula ? `${data.gestor_matricula} - ${data.gestor_nome}` : data.gestor_nome;
+  gestor.dispatchEvent(new Event('input', { bubbles:true }));
+}
+el('filial')?.addEventListener('change', preencherGestor);
+
+// ---- Auditor: repete o último auditor usado por este usuário (sem criar rascunho) ----
+setTimeout(async () => {
+  try{
+    const auditor = el('auditor');
+    if(!auditor || auditor.value.trim() || new URLSearchParams(location.search).get('relatorio')) return;
+    if(typeof ensureAuthenticated !== 'function' || typeof supabaseClient === 'undefined') return;
+    const user = await ensureAuthenticated();
+    if(!user) return;
+    const { data } = await supabaseClient.from('relatorios_perdas')
+      .select('auditor:snapshot->entrada->>auditor').eq('created_by', user.id)
+      .order('created_at', { ascending:false }).limit(5);
+    const ultimo = (data || []).map(r => (r.auditor || '').trim()).find(Boolean);
+    if(ultimo && !auditor.value.trim()) auditor.value = ultimo;
+  }catch(e){ console.warn('Auditor automático indisponível:', e); }
+}, 900);
+</script>
 </body></html>
