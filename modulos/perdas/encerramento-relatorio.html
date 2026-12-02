@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://skfpqaxbypryztznakke.supabase.co; font-src 'self' data:; connect-src 'self' https://skfpqaxbypryztznakke.supabase.co https://cdn.jsdelivr.net; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Encerramento do Relatório</title>
 </head>
@@ -164,11 +165,19 @@ a autenticação, Supabase e identificação do relatório do index-base.html.
 
     localStorage.setItem('encerramentoRelatorioPendenteFinal', JSON.stringify(encerramento));
 
-    const returnUrl = new URLSearchParams(window.location.search).get('return');
-    if (returnUrl) {
-      const sep = returnUrl.includes('?') ? '&' : '?';
-      const reportId = encodeURIComponent(encerramento.report_id || '');
-      window.location.href = returnUrl + sep + 'encerramento_concluido=1&relatorio_id=' + reportId;
+    // Só aceita retorno para o mesmo site (evita open redirect / javascript:).
+    let safeReturn = null;
+    try {
+      const raw = new URLSearchParams(window.location.search).get('return');
+      if (raw) {
+        const u = new URL(raw, window.location.href);
+        if (u.origin === window.location.origin && (u.protocol === 'https:' || u.protocol === 'http:')) safeReturn = u;
+      }
+    } catch (e) {}
+    if (safeReturn) {
+      safeReturn.searchParams.set('encerramento_concluido', '1');
+      safeReturn.searchParams.set('relatorio_id', encerramento.report_id || '');
+      window.location.href = safeReturn.href;
     } else {
       alert('Encerramento preenchido. Retorne ao relatório para concluir a finalização.');
     }

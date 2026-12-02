@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://skfpqaxbypryztznakke.supabase.co; font-src 'self' data:; connect-src 'self' https://skfpqaxbypryztznakke.supabase.co https://cdn.jsdelivr.net; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dossiê de Instrução Pré-Inventário | Central de Auditoria</title>
 <style>
@@ -338,7 +339,7 @@ window.displayDossierStatus = function(status) {
 <footer>Dossiê de Instrução Pré-Inventário — desenvolvido por Diego Nicolato</footer>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm";
 
 const SUPABASE_URL = "https://skfpqaxbypryztznakke.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Cdgo8O0bLb1Jd1uTuhlp1A_qTJpbbXj";
