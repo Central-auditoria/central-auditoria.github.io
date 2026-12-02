@@ -541,6 +541,8 @@ const $=id=>document.getElementById(id);const brl=v=>new Intl.NumberFormat('pt-B
 let currentReport=null,baseAtual=[],baseAnterior=[];
 let reportStatus='em_andamento';
 let finalizedSnapshot=null;
+let reportAdminEdit=false;       // admin editando relatório de outro auditor ou já finalizado
+let reportLoadedSnapshot=null;   // snapshot como veio do banco (preserva encerramento e histórico de edições)
 let reportId=null;
 let currentUser=null;
 let currentRole=null;
@@ -718,20 +720,21 @@ function updateFinalizationUI(finalized){
   const notice=$('readonlyNotice');
   const saveBtn=$('saveReport');
   if(saveBtn){ saveBtn.disabled=finalized; saveBtn.hidden=finalized; }
+  const jaFinalizado=reportStatus==='finalizado';
   if(btn){
-    btn.disabled=finalized;
-    btn.hidden=finalized;
+    btn.disabled=finalized || jaFinalizado;
+    btn.hidden=finalized || jaFinalizado;      // relatório já finalizado não é finalizado de novo
     btn.classList.toggle('readonly-button',finalized);
   }
   if(badge){
-    badge.textContent=reportReadOnlyOverride && !finalized?'👁️ Consulta administrativa':(finalized?'🔒 Finalizado':'🟡 Em andamento');
-    badge.classList.toggle('finalized',finalized && !reportReadOnlyOverride);
+    badge.textContent=reportAdminEdit && !finalized?(jaFinalizado?'🛠️ Edição administrativa (finalizado)':'🛠️ Edição administrativa'):(finalized?'🔒 Finalizado':'🟡 Em andamento');
+    badge.classList.toggle('finalized',finalized);
   }
   if(notice) notice.style.display=finalized?'block':'none';
 }
 
 function applyReportMode(){
-  const finalized=reportStatus==='finalizado' || reportReadOnlyOverride;
+  const finalized=(reportStatus==='finalizado' && currentRole!=='admin') || reportReadOnlyOverride;
   setEntryReadOnly(finalized);
   setPanelReadOnly(finalized);
   setAnalysisReadOnly(finalized);
@@ -739,7 +742,7 @@ function applyReportMode(){
 }
 
 function ensureEditable(){
-  if(reportStatus==='finalizado'){
+  if(reportStatus==='finalizado' && currentRole!=='admin'){
     $('status').textContent='Este relatório foi finalizado e está somente para consulta.';
     return false;
   }
@@ -794,7 +797,7 @@ async function loadMyReports(reset=true){
   if(!user) return;
   const isAdmin=currentRole==='admin';
   $('reportsTitle').textContent=isAdmin?'Todos os relatórios':'Meus relatórios';
-  $('reportsSubtitle').textContent=isAdmin?'Visualização administrativa de todos os relatórios. Relatórios abertos por outro auditor ficam somente para consulta.':'Relatórios criados pelo seu usuário. Relatórios finalizados ficam somente para consulta.';
+  $('reportsSubtitle').textContent=isAdmin?'Visualização e edição administrativa de todos os relatórios. Alterações em relatórios finalizados exigem um motivo e ficam registradas.':'Relatórios criados pelo seu usuário. Relatórios finalizados ficam somente para consulta.';
 
   reportsLoading=true;
   if(moreBtn){
@@ -824,7 +827,7 @@ async function loadMyReports(reset=true){
         const cycle=r.ciclo_atual?`Ciclo ${esc(r.ciclo_atual)}`:'Ciclo não informado';
         const gestor=r.gestor?`Gestor: ${esc(r.gestor)}`:'';
         const auditorName=r?.snapshot?.entrada?.auditor || 'Auditor não informado';
-        const mode=finalized?'🔒 Finalizado':otherAuditor?'👁️ Consulta administrativa':'🟡 Em andamento';
+        const mode=finalized?'🔒 Finalizado':otherAuditor?'🛠️ Edição administrativa':'🟡 Em andamento';
         return `<div class="report-row">
           <div class="report-row-main">
             <div class="report-row-title">${title}</div>
@@ -879,7 +882,7 @@ async function deleteReportAsAdmin(id,label){
     const {error}=await supabaseClient.from('relatorios_perdas').delete().eq('id',id);
     if(error) throw error;
     if(reportId===id){
-      reportId=null; reportStatus='em_andamento'; finalizedSnapshot=null; currentReport=null; baseAtual=[]; baseAnterior=[]; reportReadOnlyOverride=false; applyReportMode();
+      reportId=null; reportStatus='em_andamento'; finalizedSnapshot=null; reportLoadedSnapshot=null; reportAdminEdit=false; currentReport=null; baseAtual=[]; baseAnterior=[]; reportReadOnlyOverride=false; applyReportMode();
       $('status').textContent='O relatório foi excluído. Crie ou abra outro relatório.';
     }
     await loadMyReports();
@@ -912,11 +915,16 @@ async function openSavedReport(id){
     if(!data?.snapshot) throw new Error('O relatório não possui um snapshot válido para restauração.');
     reportId=data.id;
     restoreReportSnapshot(data.snapshot,data.status);
-    reportReadOnlyOverride=data.status==='finalizado' || (currentRole==='admin' && data.created_by!==user.id);
+    const souAdmin=currentRole==='admin';
+    reportLoadedSnapshot=data.snapshot;
+    reportAdminEdit=souAdmin && (data.status==='finalizado' || data.created_by!==user.id);
+    reportReadOnlyOverride=data.status==='finalizado' && !souAdmin;
     applyReportMode();
     closeReportsModal();
     nav('p2');
-    $('status').textContent=data.status==='finalizado'?'Relatório finalizado carregado em modo somente leitura.':'Relatório carregado. Você pode continuar a edição e salvar novamente.';
+    $('status').textContent=reportReadOnlyOverride?'Relatório finalizado carregado em modo somente leitura.':
+      (reportAdminEdit && data.status==='finalizado'?'Relatório finalizado aberto para edição administrativa. Ao salvar, será pedido o motivo e a alteração ficará registrada.':
+      (reportAdminEdit?'Você está editando o relatório de outro auditor (edição administrativa).':'Relatório carregado. Você pode continuar a edição e salvar novamente.'));
   }catch(error){
     console.error(error);
     $('status').textContent='Erro ao abrir o relatório: '+(error.message||'verifique sua conexão e permissões.');
@@ -1041,7 +1049,7 @@ async function autoSaveDraft(){
     let result;
     if(reportId){
       result=await supabaseClient.from('relatorios_perdas')
-        .update(payload).eq('id',reportId).eq('created_by',user.id)
+        .update(payload).eq('id',reportId)
         .select('id,status,updated_at').single();
     }else{
       result=await supabaseClient.from('relatorios_perdas')
@@ -1107,12 +1115,24 @@ async function saveReport(){
   const user=await ensureAuthenticated();
   if(!user) return false;
 
-  const snapshot=getReportSnapshot();
+  let snapshot=getReportSnapshot();
+  const editandoFinalizado=reportStatus==='finalizado' && currentRole==='admin';
+  if(editandoFinalizado){
+    const motivo=(window.prompt('Este relatório está FINALIZADO.\n\nInforme o motivo da alteração (mínimo de 8 caracteres). Ela ficará registrada no histórico administrativo:')||'').trim();
+    if(motivo.length<8){
+      $('status').textContent='Alteração cancelada: informe um motivo com pelo menos 8 caracteres.';
+      return false;
+    }
+    const anteriores=Array.isArray(reportLoadedSnapshot?.edicoes_admin)?reportLoadedSnapshot.edicoes_admin:[];
+    // preserva o que não vem dos campos da tela (encerramento, histórico) e acrescenta esta edição
+    snapshot={...(reportLoadedSnapshot||{}),...snapshot,
+      edicoes_admin:[...anteriores,{por:user.id,nome:currentProfile?.nome||user.email||'',em:new Date().toISOString(),motivo}]};
+  }
   const meta=reportListData(snapshot);
   const payload={
     ...meta,
     snapshot,
-    status:'em_andamento'
+    status:editandoFinalizado?'finalizado':'em_andamento'
   };
 
   $('saveReport').disabled=true;
@@ -1139,14 +1159,16 @@ async function saveReport(){
     reportId=result.data.id;
 
     // O preenchimento do relatório cria/atualiza automaticamente o cadastro da filial.
-    const filialSync=await syncFilialCadastro(reportId,snapshot);
+    // Edição de relatório já finalizado não mexe no cadastro (ele reflete o último relatório da filial).
+    const filialSync=editandoFinalizado?null:await syncFilialCadastro(reportId,snapshot);
+    if(editandoFinalizado) reportLoadedSnapshot=snapshot;
     reportStatus=result.data.status;
     applyReportMode();
     if(filialSync?.error){
       $('status').textContent='Relatório salvo, mas o cadastro da filial não foi atualizado: '+filialSync.error;
       console.warn('Falha no cadastro automático da filial:',filialSync.error);
     }else{
-      $('status').textContent='Relatório salvo e filial cadastrada/atualizada com sucesso.';
+      $('status').textContent=editandoFinalizado?'Alteração salva e registrada no histórico administrativo.':'Relatório salvo e filial cadastrada/atualizada com sucesso.';
     }
     return true;
   }catch(error){
@@ -1639,7 +1661,7 @@ function renderBlank(){
 
 $('saveReport').addEventListener('click',saveReport);$('finalizeReport').addEventListener('click',finalizeReport);$('openReports').addEventListener('click',openReportsModal);$('closeReports').addEventListener('click',closeReportsModal);$('refreshReports').addEventListener('click',()=>loadMyReports(true));$('loadMoreReports')?.addEventListener('click',()=>loadMyReports(false));$('reportsModal').addEventListener('click',e=>{if(e.target===$('reportsModal'))closeReportsModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReportsModal()});
 $('export').addEventListener('click',exportJpeg);$('share').addEventListener('click',shareJpeg);$('exportCurrentXlsx').addEventListener('click',exportCurrentDivergenciasXlsx);$('exportPdf').addEventListener('click',exportPainelPdf);$('emailBtn').addEventListener('click',openEmailModal);$('closeEmail').addEventListener('click',closeEmailModal);$('cancelEmail').addEventListener('click',closeEmailModal);$('sendEmail').addEventListener('click',()=>{ sendEmailReport(); });$('emailModal').addEventListener('click',e=>{if(e.target.id==='emailModal')closeEmailModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEmailModal()});
-$('reset').addEventListener('click',()=>{draftGeneration++;if(autoSaveTimer){clearTimeout(autoSaveTimer);autoSaveTimer=null;}lastAutoSaveSignature='';autoSavePaused=false;closeReportsModal();reportReadOnlyOverride=false;reportStatus='em_andamento';reportId=null;finalizedSnapshot=null;try{window.history.replaceState({},document.title,window.location.pathname)}catch(e){}baseAtual=[];baseAnterior=[];['filial','gestor','auditor','cicloAtual','cicloAnt','fatAtual','indAtual','fatAnt','indAnt','resAntInput'].forEach(id=>$(id).value='');$('meta').value='0,60%';$('baseAtualStatus').textContent='';$('baseAntStatus').textContent='';$('baseAtualPaste').value='';$('baseAntPaste').value='';nav('p1');$('status').textContent='Preencha os dados e importe as duas bases Procfit.';render({filial:'—',gestor:'—',matriculaGestor:'',auditor:'—',cicloAtual:'—',cicloAnt:'—',fatAtual:0,fatAnt:0,indAtual:0,indAnt:0,resAtual:0,perdaLiquidaAtual:0,resAnt:0,meta:.006,falta:0,sobra:0,geral:0,setores:[],faltas:[],sobras:[]});renderAnalysis();currentUser=null;currentRole=null;applyReportMode()});
+$('reset').addEventListener('click',()=>{draftGeneration++;if(autoSaveTimer){clearTimeout(autoSaveTimer);autoSaveTimer=null;}lastAutoSaveSignature='';autoSavePaused=false;closeReportsModal();reportReadOnlyOverride=false;reportStatus='em_andamento';reportId=null;finalizedSnapshot=null;reportLoadedSnapshot=null;reportAdminEdit=false;try{window.history.replaceState({},document.title,window.location.pathname)}catch(e){}baseAtual=[];baseAnterior=[];['filial','gestor','auditor','cicloAtual','cicloAnt','fatAtual','indAtual','fatAnt','indAnt','resAntInput'].forEach(id=>$(id).value='');$('meta').value='0,60%';$('baseAtualStatus').textContent='';$('baseAntStatus').textContent='';$('baseAtualPaste').value='';$('baseAntPaste').value='';nav('p1');$('status').textContent='Preencha os dados e importe as duas bases Procfit.';render({filial:'—',gestor:'—',matriculaGestor:'',auditor:'—',cicloAtual:'—',cicloAnt:'—',fatAtual:0,fatAnt:0,indAtual:0,indAnt:0,resAtual:0,perdaLiquidaAtual:0,resAnt:0,meta:.006,falta:0,sobra:0,geral:0,setores:[],faltas:[],sobras:[]});renderAnalysis();currentUser=null;currentRole=null;applyReportMode()});
 render({filial:'—',gestor:'—',matriculaGestor:'',auditor:'—',cicloAtual:'—',cicloAnt:'—',fatAtual:0,fatAnt:0,indAtual:0,indAnt:0,resAtual:0,resAnt:0,meta:.006,falta:0,sobra:0,geral:0,setores:[],faltas:[],sobras:[]});renderAnalysis();applyReportMode();
 
 // Permite abrir um relatório salvo diretamente pelo módulo Filiais,
