@@ -1,13 +1,25 @@
 // Leitor do texto copiado da tabela "Inventário" da plataforma da empresa.
 // Se o texto colado trouxer a linha de cabeçalho, as colunas são identificadas pelo nome
-// (a ordem não importa). Sem cabeçalho, assume a ordem padrão da plataforma:
-//   % Falta | % Sobra | Ciclo | Falta + Sobra | % Danificado | % Vencido |
-//   Danificado + Vencido | Meta Operacional | Desvio | % Indicador Operacional | Faturamento
-// Funciona com texto separado por TAB (cópia de tabela) ou por espaços/linhas.
+// (a ordem não importa). Sem cabeçalho (o caso da cópia da tabela da plataforma), usa a ordem configurada;
+// o padrão é a ordem real da tela (ver ORDEM_PADRAO). Aceita texto separado por TAB (cópia de tabela)
+// ou por espaços/linhas; com TAB, cada célula é um valor (o status pode ter espaços).
+
+export const CAMPOS = {
+  ciclo: 'Ciclo', status: 'Status', dataBalanco: 'Data de balanço', dataTransmissao: 'Dt. Transmissão',
+  dias: 'Dias', periodo: '% Período',
+  falta: '% Falta', sobra: '% Sobra', faltaSobra: 'Falta + Sobra',
+  danificado: '% Danificado', vencido: '% Vencido', danifVenc: 'Danificado + Vencido',
+  meta: 'Meta Operacional', desvio: 'Desvio', indicador: '% Indicador Operacional', faturamento: 'Faturamento',
+};
+// Campos informativos (texto livre, não são usados nem validados)
+const LIVRES = new Set(['status', 'dataBalanco', 'dataTransmissao', 'dias', 'periodo']);
+// Ordem padrão da plataforma, na ordem em que as colunas aparecem na tela
+export const ORDEM_PADRAO = ['ciclo','status','dataBalanco','dataTransmissao','dias','periodo',
+  'falta','sobra','faltaSobra','danificado','vencido','danifVenc','meta','desvio','indicador','faturamento'];
 
 export const COLUNAS_ESPERADAS =
-  '% Falta, % Sobra, Ciclo, Falta + Sobra, % Danificado, % Vencido, Danificado + Vencido, ' +
-  'Meta Operacional, Desvio, % Indicador Operacional, Faturamento';
+  'Ciclo, Status, Data de balanço, Dt. Transmissão, Dias, % Período, % Falta, % Sobra, Falta + Sobra, ' +
+  '% Danificado, % Vencido, Danificado + Vencido, Meta Operacional, Desvio, % Indicador Operacional, Faturamento';
 
 const RE_PCT = /^-?\d+(?:\.\d{3})*(?:,\d+)?%$|^-?\d+(?:\.\d+)?%$/;
 const RE_FAT = /^R?\$?-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$|^R?\$?-?\d+(?:,\d{1,2})?$/;
@@ -88,7 +100,7 @@ function lerPorCabecalho(original) {
   return { mapa, linhasDados };
 }
 
-export function parsePlataforma(texto) {
+export function parsePlataforma(texto, ordemColunas = null) {
   const original = limpar(texto);
   const avisos = [];
 
@@ -119,7 +131,7 @@ export function parsePlataforma(texto) {
         const ano = Number(m[1]), cic = Number(m[2]);
         if (cic < 1 || cic > 13 || ciclos.has(r.ciclo)) continue;
         const p = c => (r[c] !== undefined && RE_PCT.test(r[c])) ? pct(r[c]) : null;
-        const dv = p('danifVenc') ?? ((p('danificado') ?? 0) + (p('vencido') ?? 0));
+        const dv = p('danifVenc') ?? ((p('danificado') !== null && p('vencido') !== null) ? p('danificado') + p('vencido') : null);
         const fat = r.faturamento !== undefined && RE_FAT.test(limpar(r.faturamento).replace(/\s/g, '')) ? fatNum(limpar(r.faturamento)) : NaN;
         if (Number.isNaN(fat) || p('indicador') === null) { avisos.push(`Linha do ciclo ${r.ciclo} sem faturamento/indicador legíveis: ignorada.`); continue; }
         ciclos.set(r.ciclo, {
@@ -132,31 +144,39 @@ export function parsePlataforma(texto) {
     }
   }
 
-  // 2) Alternativa: sem cabeçalho, assume a ordem padrão da plataforma
-  const tokens = ciclos.size ? [] : original.split(/[\t\r\n ]+/).filter(Boolean);
+  // 2) Sem cabeçalho: usa a ordem de colunas configurada (padrão: ordem original da plataforma)
+  const ordem = Array.isArray(ordemColunas) && ordemColunas.includes('ciclo') ? ordemColunas : ORDEM_PADRAO;
+  const separador = original.includes('\t') ? /[\t\r\n]+/ : /[\r\n ]+/;
+  const tokens = ciclos.size ? [] : original.split(separador).map(t => t.trim()).filter(Boolean);
+  const N = ordem.length, iCiclo = ordem.indexOf('ciclo');
 
   for (let i = 0; i < tokens.length; i++) {
     const m = tokens[i].match(RE_CICLO);
     if (!m) continue;
     const ano = Number(m[1]), cic = Number(m[2]);
     if (cic < 1 || cic > 13) continue;
-    // só é "ciclo" se estiver cercado pelas colunas esperadas
-    if (i < 2 || i + 8 >= tokens.length) continue;
-    const antes = [tokens[i - 2], tokens[i - 1]];
-    const depois = tokens.slice(i + 1, i + 9);
-    const pcts = [...antes, ...depois.slice(0, 7)];
-    if (!pcts.every(t => RE_PCT.test(t)) || !RE_FAT.test(depois[7])) {
-      avisos.push(`Linha do ciclo ${tokens[i]} não está no formato esperado e foi ignorada.`);
+    const ini = i - iCiclo;
+    if (ini < 0 || ini + N > tokens.length) continue;
+    const linha = tokens.slice(ini, ini + N);
+    const valida = ordem.every((campo, k) => !campo || campo === 'ciclo' || LIVRES.has(campo) ||
+      (campo === 'faturamento' ? RE_FAT.test(linha[k]) : RE_PCT.test(linha[k])));
+    if (!valida) {
+      avisos.push(`Linha do ciclo ${tokens[i]} não combina com a ordem de colunas configurada e foi ignorada.`);
       continue;
     }
     const codigo = tokens[i];
     if (ciclos.has(codigo)) continue;
+    const r = {};
+    ordem.forEach((campo, k) => { if (campo) r[campo] = linha[k]; });
+    const p = c => r[c] !== undefined ? pct(r[c]) : null;
+    const dv = p('danifVenc') ?? ((p('danificado') !== null && p('vencido') !== null) ? p('danificado') + p('vencido') : null);
     ciclos.set(codigo, {
       codigo, ano, ciclo: cic, rotulo: rotuloCiclo(ano, cic),
-      falta: pct(antes[0]), sobra: pct(antes[1]),
-      faltaSobra: pct(depois[0]), danificado: pct(depois[1]), vencido: pct(depois[2]),
-      danifVenc: pct(depois[3]), meta: pct(depois[4]), desvio: pct(depois[5]),
-      indicador: pct(depois[6]), faturamento: fatNum(depois[7]),
+      falta: p('falta'), sobra: p('sobra'), faltaSobra: p('faltaSobra'),
+      danificado: p('danificado'), vencido: p('vencido'), danifVenc: dv,
+      meta: p('meta') ?? 0.006, desvio: p('desvio'), indicador: p('indicador'),
+      faturamento: r.faturamento !== undefined ? fatNum(r.faturamento) : NaN,
+      lido: ordem.map((campo, k) => ({ campo, valor: linha[k] })),
     });
   }
 
@@ -168,24 +188,34 @@ export function parsePlataforma(texto) {
       avisos.push(`Ciclo ${c.rotulo}: % Danificado + % Vencido não bate com a coluna Danificado + Vencido. Confira as colunas coladas.`);
     }
   }
+  // Conferência aritmética: % Indicador Operacional = Falta + Sobra + (Danificado + Vencido)
+  for (const c of lista) {
+    if (c.faltaSobra !== null && c.indicador !== null && c.danifVenc !== null && Math.abs(c.faltaSobra + c.danifVenc - c.indicador) > 0.00025) {
+      avisos.push(`Ciclo ${c.rotulo}: Falta + Sobra + Danificado + Vencido não bate com o % Indicador Operacional. Confira se a ordem das colunas está correta.`);
+    }
+    if (c.indicador !== null && c.indicador < c.danifVenc - 0.00025) {
+      avisos.push(`Ciclo ${c.rotulo}: o % Indicador Operacional (${formatarPct(c.indicador)}) é menor que Danificado + Vencido (${formatarPct(c.danifVenc)}). Provável ordem de colunas trocada.`);
+    }
+  }
   return { filial, ciclos: lista, avisos };
 }
 
 // Converte os ciclos escolhidos nos valores dos campos do relatório.
 export function paraCamposRelatorio(parsed, atual, anterior) {
   const campos = {};
+  const ok = n => n !== null && n !== undefined && !Number.isNaN(n);
   if (parsed.filial) campos.filial = parsed.filial;
   if (atual) {
     campos.cicloAtual = atual.rotulo;
-    campos.fatAtual = formatarFat(atual.faturamento);
-    campos.indAtual = formatarPct(atual.danifVenc);   // o relatório soma falta/sobra da base Procfit
-    campos.meta = formatarPct(atual.meta);
+    if (ok(atual.faturamento)) campos.fatAtual = formatarFat(atual.faturamento);
+    if (ok(atual.danifVenc)) campos.indAtual = formatarPct(atual.danifVenc);   // o relatório soma falta/sobra da base Procfit
+    if (ok(atual.meta)) campos.meta = formatarPct(atual.meta);
   }
   if (anterior) {
     campos.cicloAnt = anterior.rotulo;
-    campos.fatAnt = formatarFat(anterior.faturamento);
-    campos.indAnt = formatarPct(anterior.danifVenc);
-    campos.resAntInput = formatarPct(anterior.indicador);
+    if (ok(anterior.faturamento)) campos.fatAnt = formatarFat(anterior.faturamento);
+    if (ok(anterior.danifVenc)) campos.indAnt = formatarPct(anterior.danifVenc);
+    if (ok(anterior.indicador)) campos.resAntInput = formatarPct(anterior.indicador);
   }
   return campos;
 }

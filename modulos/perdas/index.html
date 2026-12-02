@@ -349,6 +349,10 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
       .import-plat th{font-size:11px;text-transform:uppercase;color:#526579;background:#f6f9fc}
       .import-plat td.changed{background:#fff8e1;font-weight:800}
       .import-plat .plat-warn{background:#fff8e7;border:1px solid #f1d69b;color:#76551a;border-radius:9px;padding:8px 10px;margin:6px 0;font-size:13px}
+      .import-plat .plat-ordem{margin:10px 0;border:1px solid #d3e1ea;border-radius:12px;padding:10px 12px;background:#f8fbfd}
+      .import-plat .plat-ordem summary{cursor:pointer;font-weight:800;color:#0a4a78}
+      .import-plat .plat-ordem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+      .import-plat .plat-ordem-grid label{font-size:11px;font-weight:800;color:#526579;margin-bottom:3px;display:block}
       @media(max-width:720px){.import-plat .plat-grid{grid-template-columns:1fr}}
     </style>
     <div class="panel-title-row">
@@ -356,6 +360,13 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
       <div><h2>Importar da plataforma</h2><div class="sub">Na plataforma, abra a filial em <b>Inventário</b>, selecione o título da filial e a tabela de ciclos, copie e cole abaixo. Os campos serão preenchidos para você revisar.</div></div>
     </div>
     <textarea class="pastebox" id="plataformaPaste" style="min-height:110px" placeholder="Cole aqui o texto copiado da plataforma (título da filial + tabela com os ciclos)…"></textarea>
+    <details class="plat-ordem" id="platOrdemBox">
+      <summary>Ordem das colunas copiadas (usada quando a cópia não traz o cabeçalho)</summary>
+      <p class="sub" style="margin:8px 0">Informe, da esquerda para a direita, qual coluna da plataforma cada posição representa. A configuração fica salva neste navegador. Use <b>Ignorar</b> para colunas que você não usa.</p>
+      <div id="platOrdem" class="plat-ordem-grid"></div>
+      <div class="actions-row" style="margin-top:8px"><button class="secondary" type="button" id="platOrdemMais">+ Coluna</button><button class="secondary" type="button" id="platOrdemMenos">− Coluna</button><button class="secondary" type="button" id="platOrdemPadrao">Restaurar padrão</button></div>
+      <div id="platOrdemAviso" class="plat-warn" style="display:none"></div>
+    </details>
     <div class="import-status" id="plataformaStatus"></div>
     <div id="plataformaPreview"></div>
     <div class="actions-row"><button class="secondary" id="plataformaLer" type="button">Ler dados</button><button class="primary" id="plataformaAplicar" type="button" disabled>Aplicar nos campos</button></div>
@@ -1646,7 +1657,7 @@ render({filial:'—',gestor:'—',matriculaGestor:'',auditor:'—',cicloAtual:'�
   </section>
 </div>
 <script type="module">
-import { parsePlataforma, paraCamposRelatorio, COLUNAS_ESPERADAS } from '../../js/plataforma-parser.js';
+import { parsePlataforma, paraCamposRelatorio, COLUNAS_ESPERADAS, CAMPOS, ORDEM_PADRAO } from '../../js/plataforma-parser.js';
 
 const el = id => document.getElementById(id);
 const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1654,6 +1665,49 @@ const ROTULOS = {
   filial:'Filial', cicloAtual:'Ciclo atual', fatAtual:'Faturamento (atual)', indAtual:'Vencidos + Danificados (atual)', meta:'Meta',
   cicloAnt:'Ciclo anterior', fatAnt:'Faturamento (anterior)', indAnt:'Vencidos + Danificados (anterior)', resAntInput:'Indicador operacional (anterior)'
 };
+
+// ---- Ordem das colunas (sem cabeçalho): configurável e salva no navegador ----
+const ORDEM_KEY = 'plataforma-ordem-v1';
+function carregarOrdem(){
+  try{
+    const o = JSON.parse(localStorage.getItem(ORDEM_KEY) || 'null');
+    if(Array.isArray(o) && o.length && o.every(c => c === null || c in CAMPOS)) return o;
+  }catch(_){}
+  return [...ORDEM_PADRAO];
+}
+let ordemColunas = carregarOrdem();
+function salvarOrdem(){ try{ localStorage.setItem(ORDEM_KEY, JSON.stringify(ordemColunas)); }catch(_){} }
+
+function avisoOrdem(){
+  const faltam = [];
+  if(!ordemColunas.includes('ciclo')) faltam.push('Ciclo');
+  if(!ordemColunas.includes('faturamento')) faltam.push('Faturamento');
+  if(!ordemColunas.includes('indicador')) faltam.push('% Indicador Operacional');
+  if(!ordemColunas.includes('danifVenc') && !(ordemColunas.includes('danificado') && ordemColunas.includes('vencido'))) faltam.push('Danificado + Vencido');
+  const repetidas = ordemColunas.filter((c, i) => c && ordemColunas.indexOf(c) !== i).map(c => CAMPOS[c]);
+  const msgs = [];
+  if(faltam.length) msgs.push('Faltam colunas obrigatórias: ' + faltam.join(', ') + '.');
+  if(repetidas.length) msgs.push('Coluna repetida: ' + [...new Set(repetidas)].join(', ') + '.');
+  const box = el('platOrdemAviso');
+  box.style.display = msgs.length ? '' : 'none';
+  box.textContent = msgs.join(' ');
+}
+
+function renderOrdem(){
+  const opcoes = '<option value="">Ignorar</option>' + Object.entries(CAMPOS).map(([k, v]) => `<option value="${k}">${escH(v)}</option>`).join('');
+  el('platOrdem').innerHTML = ordemColunas.map((c, i) =>
+    `<div><label for="platCol${i}">Coluna ${i + 1}</label><select id="platCol${i}" data-i="${i}">${opcoes}</select></div>`).join('');
+  ordemColunas.forEach((c, i) => { el('platCol' + i).value = c || ''; });
+  el('platOrdem').querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
+    ordemColunas[Number(sel.dataset.i)] = sel.value || null;
+    salvarOrdem(); avisoOrdem();
+  }));
+  avisoOrdem();
+}
+el('platOrdemMais').addEventListener('click', () => { if(ordemColunas.length < 20){ ordemColunas.push(null); salvarOrdem(); renderOrdem(); } });
+el('platOrdemMenos').addEventListener('click', () => { if(ordemColunas.length > 1){ ordemColunas.pop(); salvarOrdem(); renderOrdem(); } });
+el('platOrdemPadrao').addEventListener('click', () => { ordemColunas = [...ORDEM_PADRAO]; salvarOrdem(); renderOrdem(); });
+renderOrdem();
 let parsed = null;
 
 function podeEditar(){ return typeof window.ensureEditable === 'function' ? window.ensureEditable() : true; }
@@ -1697,6 +1751,10 @@ function renderTabela(){
     return `<tr><td>${escH(ROTULOS[k])}</td><td>${escH(atualVal || '—')}</td><td class="${muda ? 'changed' : ''}">${escH(novo)}</td></tr>`;
   }).join('');
   el('platTabela').innerHTML = `<table><thead><tr><th>Campo</th><th>Hoje no relatório</th><th>Será preenchido com</th></tr></thead><tbody>${linhas}</tbody></table>`;
+  if(atual?.lido){
+    const conf = atual.lido.map((x, i) => `<tr><td>${i + 1}</td><td>${escH(x.campo ? CAMPOS[x.campo] : 'Ignorar')}</td><td>${escH(x.valor)}</td></tr>`).join('');
+    el('platTabela').innerHTML += `<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">Conferir como li a linha do ciclo ${escH(atual.rotulo)}</summary><table><thead><tr><th>Posição</th><th>Coluna configurada</th><th>Valor colado</th></tr></thead><tbody>${conf}</tbody></table></details>`;
+  }
   const avisos = [...parsed.avisos];
   if(!parsed.filial) avisos.push('O título da filial não foi encontrado no texto: o campo Filial não será alterado.');
   if(atual && !anterior) avisos.push('Nenhum ciclo anterior selecionado: os campos do ciclo anterior não serão alterados.');
@@ -1708,13 +1766,13 @@ function ler(){
   if(!podeEditar()) return;
   const texto = el('plataformaPaste').value;
   if(!texto.trim()){ setStatus('Cole o texto copiado da plataforma.', true); return; }
-  parsed = parsePlataforma(texto);
+  parsed = parsePlataforma(texto, ordemColunas);
   el('plataformaPreview').innerHTML = '';
   if(!parsed.ciclos.length){
     const avisosErro = parsed.avisos.join(' ');
     parsed = null;
     el('plataformaAplicar').disabled = true;
-    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa). Sem cabeçalho, use a ordem: ' + COLUNAS_ESPERADAS + '.', true);
+    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa com cabeçalho). Sem cabeçalho, ajuste a ordem das colunas no quadro acima (padrão: ' + COLUNAS_ESPERADAS + ').', true);
     return;
   }
   setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira abaixo e clique em "Aplicar nos campos".`);
