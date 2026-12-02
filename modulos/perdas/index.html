@@ -897,7 +897,11 @@ async function syncFilialCadastro(reportId, snapshot){
   };
   // Não enviar null para campos ausentes: assim o preenchimento parcial não
   // apaga um nome/gestor/auditor já cadastrado para a filial.
-  if(ident.nome) payload.nome_atual=ident.nome;
+  // Nome só é gravado quando está completo: o autosave dispara enquanto a pessoa
+  // ainda digita ("59 - PR"), e isso sobrescrevia o cadastro com apenas a UF.
+  const nomeLimpo=String(ident.nome||'').replace(/\s+/g,' ').trim();
+  const nomeIncompleto=!nomeLimpo || nomeLimpo.length<4 || /^(PR|SP|SC|GO|DF|MG|RS|MS|MT|RJ|ES|BA)$/i.test(nomeLimpo);
+  if(!nomeIncompleto) payload.nome_atual=nomeLimpo;
   if(gestor.nome) payload.gestor_nome=gestor.nome;
   if(gestor.matricula) payload.gestor_matricula=gestor.matricula;
   if(auditor.nome) payload.auditor_ultimo_balanco_nome=auditor.nome;

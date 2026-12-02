@@ -2,10 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://skfpqaxbypryztznakke.supabase.co; font-src 'self' data:; connect-src 'self' https://skfpqaxbypryztznakke.supabase.co https://cdn.jsdelivr.net; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://skfpqaxbypryztznakke.supabase.co; font-src 'self' data:; connect-src 'self' https://skfpqaxbypryztznakke.supabase.co https://cdn.jsdelivr.net; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Filiais — Central de Auditoria Nissei</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://skfpqaxbypryztznakke.supabase.co" crossorigin>
+<link rel="stylesheet" href="../../css/filiais-tw.css">
+<link rel="stylesheet" href="../../css/filiais.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
 <style>
   body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f7fa}
@@ -40,21 +42,21 @@
 </style>
 </head>
 <body class="min-h-screen">
-<header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-  <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+<header class="app-header">
+  <div class="app-header-inner">
     <div>
-      <div class="text-xs font-bold tracking-widest text-slate-500 uppercase">Central de Auditoria Nissei</div>
-      <h1 class="text-2xl font-black text-slate-900">Filiais</h1>
+      <div class="app-kicker">Central de Auditoria Nissei</div>
+      <h1 class="app-title">Filiais</h1>
     </div>
-    <div class="flex items-center gap-3">
-      <span id="userProfile" class="text-sm font-semibold text-slate-600"></span>
-      <button id="logoutBtn" class="btn border border-slate-200 text-slate-700 bg-white">← Voltar à Central</button>
+    <div class="app-actions">
+      <span id="userProfile" class="app-user"></span>
+      <button id="logoutBtn" class="btn-ghost">← Voltar à Central</button>
     </div>
   </div>
 </header>
 
 <main class="max-w-6xl mx-auto px-4 py-8 space-y-6">
-  <section class="card p-5">
+  <section class="card p-5 search-card">
     <div class="flex flex-col md:flex-row md:items-end gap-3">
       <div class="flex-1">
         <label for="numeroFilial" class="block text-sm font-bold text-slate-700 mb-2">Número da filial</label>
@@ -78,8 +80,9 @@
     <label for="filtroFiliais" class="block text-sm font-bold text-slate-700 mb-2">Filtrar lista (opcional)</label>
     <input id="filtroFiliais" type="search" autocomplete="off"
       class="w-full rounded-xl border border-slate-300 px-4 py-3 mb-4 outline-none focus:ring-2 focus:ring-slate-400"
-      placeholder="Digite o código ou nome da filial">
-    <div id="listaFiliais" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      placeholder="Digite o código, nome ou gestor">
+    <div id="chipsUF" class="chips" role="group" aria-label="Filtrar por estado"></div>
+    <div id="listaFiliais" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-live="polite">
       <div class="text-sm muted">Carregando filiais...</div>
     </div>
     <p id="statusListaFiliais" class="text-sm mt-3 muted" aria-live="polite"></p>
@@ -198,7 +201,8 @@ async function carregarUsuario(){
   if(profileResult.error) throw profileResult.error;
   currentProfile=profileResult.data;
 
-  if(!['admin','auditor'].includes(currentProfile.perfil)){
+  if(!['admin','auditor'].includes(currentProfile?.perfil)){
+    try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}
     document.body.innerHTML='<div class="min-h-screen flex items-center justify-center p-6"><div class="card p-8 max-w-lg text-center"><h1 class="text-2xl font-black">Acesso não autorizado</h1><p class="text-slate-600 mt-3">Seu perfil não possui acesso ao módulo Filiais.</p></div></div>';
     return false;
   }
@@ -209,96 +213,165 @@ async function carregarUsuario(){
 }
 
 let listaFiliaisCache = [];
+let ufAtiva = '';
+const CACHE_KEY = 'filiais-lista-v1';
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const LISTA_SELECT = 'id,codigo,nome_atual,gestor_nome,gestor_matricula,auditor_ultimo_balanco_nome,auditor_ultimo_balanco_matricula,ultima_atualizacao,atualizado_em';
+const UFS = ['PR','SP','SC','GO','DF','MG','RS','MS','MT','RJ','ES','BA'];
+
+function lerCache(){
+  try{
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if(!raw) return null;
+    const obj = JSON.parse(raw);
+    return Array.isArray(obj.data) ? obj : null;
+  }catch(_){ return null; }
+}
+function gravarCache(data){
+  try{ sessionStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(), data})); }catch(_){}
+}
+
+// Padrão de exibição: "UF - LOCAL" em maiúsculas, sem código repetido nem duplicações.
+function normalizarNome(nome, codigo){
+  let t = String(nome ?? '').replace(/\s+/g,' ').trim();
+  if(!t) return {uf:'',local:'',completo:'',incompleto:true};
+  if(codigo != null){
+    const c = String(codigo);
+    // remove código no início ("171 SP ...", "171 - SP ...") e duplicação no fim ("... 441 - SC - ...")
+    t = t.replace(new RegExp('^\\s*'+c+'\\s*[-–—:]?\\s*'),'');
+    const dup = t.search(new RegExp(c+'\\s*[-–—]\\s*'));
+    if(dup > 0){
+      const antes = t.slice(0,dup).trim();
+      const depois = t.slice(dup).replace(new RegExp('^'+c+'\\s*[-–—]\\s*'),'').trim();
+      if(antes.toUpperCase() === depois.toUpperCase()) t = antes;
+    }
+  }
+  t = t.toLocaleUpperCase('pt-BR');
+  let uf = '', local = t;
+  const m = t.match(new RegExp('^('+UFS.join('|')+')\\b\\s*[-–—]?\\s*(.*)$'));
+  if(m){ uf = m[1]; local = m[2].trim(); }
+  const incompleto = !local || local.length < 3;
+  const completo = uf ? (local ? uf+' - '+local : uf) : local;
+  return {uf, local, completo, incompleto};
+}
+
+function semAcento(v){
+  return String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('pt-BR');
+}
+
+function mostrarSkeleton(){
+  $('listaFiliais').innerHTML = Array.from({length:9}).map(()=>
+    '<div class="skeleton-card" aria-hidden="true"><span class="skeleton-badge"></span><span class="skeleton-lines"><i></i><i></i></span></div>').join('');
+}
 
 async function carregarListaFiliais(){
-  const container=$('listaFiliais');
-  container.innerHTML='<div class="text-sm muted">Carregando filiais...</div>';
   $('statusListaFiliais').textContent='';
+  const cache = lerCache();
+  if(cache){
+    listaFiliaisCache = cache.data;
+    renderChipsUF();
+    renderListaFiliais();
+    if(Date.now() - cache.t < CACHE_TTL_MS) return;   // cache fresco: sem nova ida ao servidor
+  }else{
+    mostrarSkeleton();
+  }
 
   try{
-    const result=await supabaseClient
-      .from('filiais')
-      .select('codigo,nome_atual,gestor_nome,gestor_matricula')
-      .order('codigo',{ascending:true});
-
+    const result = await supabaseClient.from('filiais').select(LISTA_SELECT).order('codigo',{ascending:true});
     if(result.error) throw result.error;
-
-    listaFiliaisCache=result.data || [];
-    $('totalFiliais').textContent=listaFiliaisCache.length;
+    listaFiliaisCache = result.data || [];
+    gravarCache(listaFiliaisCache);
+    renderChipsUF();
     renderListaFiliais();
   }catch(error){
-    container.innerHTML='<div class="text-sm text-red-600">Não foi possível carregar a lista de filiais.</div>';
+    if(!cache) $('listaFiliais').innerHTML='<div class="text-sm text-red-600">Não foi possível carregar a lista de filiais.</div>';
     $('statusListaFiliais').textContent=error?.message || String(error);
     $('statusListaFiliais').className='text-sm mt-3 text-red-600';
   }
 }
 
+function renderChipsUF(){
+  const cont = $('chipsUF');
+  if(!cont) return;
+  const contagem = new Map();
+  listaFiliaisCache.forEach(f=>{
+    const {uf} = normalizarNome(f.nome_atual, f.codigo);
+    const chave = uf || '—';
+    contagem.set(chave,(contagem.get(chave)||0)+1);
+  });
+  const ordem = [...contagem.keys()].sort((a,b)=>contagem.get(b)-contagem.get(a));
+  cont.innerHTML = `<button type="button" class="chip ${ufAtiva===''?'active':''}" data-uf="">Todas <b>${listaFiliaisCache.length}</b></button>` +
+    ordem.map(uf=>`<button type="button" class="chip ${ufAtiva===uf?'active':''}" data-uf="${escapeHtml(uf)}">${escapeHtml(uf==='—'?'Sem UF':uf)} <b>${contagem.get(uf)}</b></button>`).join('');
+}
+
 function renderListaFiliais(){
-  const filtro=String($('filtroFiliais').value || '').trim().toLocaleLowerCase('pt-BR');
-  const filtradas=listaFiliaisCache.filter(f=>{
-    const texto=`${f.codigo ?? ''} ${f.nome_atual ?? ''}`.toLocaleLowerCase('pt-BR');
-    return texto.includes(filtro);
+  const filtro = semAcento($('filtroFiliais').value).trim();
+  const filtradas = listaFiliaisCache.filter(f=>{
+    const n = normalizarNome(f.nome_atual, f.codigo);
+    if(ufAtiva && (n.uf || '—') !== ufAtiva) return false;
+    if(!filtro) return true;
+    return semAcento(`${f.codigo ?? ''} ${n.completo} ${f.gestor_nome ?? ''}`).includes(filtro);
   });
 
-  $('totalFiliais').textContent=listaFiliaisCache.length;
+  $('totalFiliais').textContent = filtradas.length === listaFiliaisCache.length
+    ? listaFiliaisCache.length
+    : `${filtradas.length} de ${listaFiliaisCache.length}`;
+
   if(!filtradas.length){
-    $('listaFiliais').innerHTML='<div class="sm:col-span-2 lg:col-span-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nenhuma filial encontrada para esse filtro.</div>';
+    $('listaFiliais').innerHTML='<div class="empty-state">Nenhuma filial encontrada para esse filtro.</div>';
     return;
   }
 
-  $('listaFiliais').innerHTML=filtradas.map(f=>`
-    <button type="button"
-      class="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-      data-filial-codigo="${escapeHtml(f.codigo)}">
-      <div class="flex items-start gap-3">
-        <span class="shrink-0 inline-flex items-center justify-center min-w-14 rounded-lg bg-slate-100 px-3 py-2 font-black text-slate-800">${escapeHtml(f.codigo)}</span>
-        <span class="min-w-0 flex-1">
-          <span class="block font-bold text-slate-900 break-words">${escapeHtml(f.nome_atual || 'Nome não informado')}</span>
-          <span class="block text-xs text-slate-500 mt-2">${f.gestor_nome ? 'Gestor: '+escapeHtml(f.gestor_nome) : 'Gestor não informado'}</span>
-        </span>
-        <span class="text-slate-400" aria-hidden="true">›</span>
-      </div>
-    </button>
-  `).join('');
+  $('listaFiliais').innerHTML=filtradas.map(f=>{
+    const n = normalizarNome(f.nome_atual, f.codigo);
+    return `
+    <button type="button" class="filial-card" data-filial-codigo="${escapeHtml(f.codigo)}">
+      <span class="filial-code">${escapeHtml(f.codigo)}</span>
+      <span class="filial-body">
+        <span class="filial-name">${n.uf ? `<em class="uf-tag">${escapeHtml(n.uf)}</em>` : ''}${escapeHtml(n.local || (n.uf ? '' : 'Nome não informado'))}${n.incompleto ? ' <em class="warn-tag" title="Nome incompleto no cadastro">incompleto</em>' : ''}</span>
+        <span class="filial-meta">${f.gestor_nome ? 'Gestor: '+escapeHtml(f.gestor_nome) : 'Gestor não informado'}</span>
+      </span>
+      <span class="filial-arrow" aria-hidden="true">›</span>
+    </button>`;
+  }).join('');
 }
 
 async function buscarFilial(){
   const numero=$('numeroFilial').value.trim();
-  if(!numero){
-    setStatus('Informe o número da filial.',true);
+  if(!numero || !/^\d+$/.test(numero)){
+    setStatus('Informe o número da filial (somente dígitos).',true);
     $('resultado').classList.add('hidden');
     return;
   }
 
-  setStatus('Buscando...');
-  $('resultado').classList.add('hidden');
+  const codigo=Number(numero);
+  let filial=listaFiliaisCache.find(f=>Number(f.codigo)===codigo) || null;
 
-  const filialResult=await supabaseClient
-    .from('filiais')
-    .select('*')
-    .eq('codigo',Number(numero))
-    .maybeSingle();
-
-  if(filialResult.error){
-    setStatus('Erro ao buscar filial: '+filialResult.error.message,true);
-    return;
+  if(!filial){
+    setStatus('Buscando...');
+    $('resultado').classList.add('hidden');
+    const filialResult=await supabaseClient.from('filiais').select(LISTA_SELECT).eq('codigo',codigo).maybeSingle();
+    if(filialResult.error){
+      setStatus('Erro ao buscar filial: '+filialResult.error.message,true);
+      return;
+    }
+    if(!filialResult.data){
+      setStatus('Filial não encontrada no cadastro.',true);
+      return;
+    }
+    filial=filialResult.data;
   }
 
-  if(!filialResult.data){
-    setStatus('Filial não encontrada no cadastro.',true);
-    return;
-  }
-
-  currentFilial=filialResult.data;
+  currentFilial=filial;
   renderFilial(currentFilial);
-  await carregarHistorico(currentFilial);
   $('resultado').classList.remove('hidden');
   setStatus('');
+  await carregarHistorico(currentFilial);
 }
 
 function renderFilial(f){
   $('filialTitulo').textContent=`Filial ${f.codigo ?? ''}`;
-  $('filialNome').textContent=f.nome_atual || 'Nome não informado';
+  $('filialNome').textContent=normalizarNome(f.nome_atual,f.codigo).completo || 'Nome não informado';
   $('gestorAtual').textContent=f.gestor_nome
     ? `${f.gestor_nome}${f.gestor_matricula ? ' — '+f.gestor_matricula : ''}`
     : '—';
@@ -309,34 +382,40 @@ function renderFilial(f){
 }
 
 async function carregarHistorico(f){
-  $('historico').innerHTML='<div class="text-sm muted">Carregando histórico...</div>';
+  $('historico').innerHTML='<div class="skeleton-card" aria-hidden="true"><span class="skeleton-lines wide"><i></i><i></i><i></i></span></div>';
 
-  // Filtra no próprio Supabase pelo código armazenado no snapshot.
-  // Antes, o módulo baixava TODOS os relatórios da empresa e só depois
-  // filtrava no navegador, tornando a abertura cada vez mais lenta.
-  // O prefixo contempla snapshots com "123", "123 - Nome" ou "123 — Nome".
+  // Consulta leve: usa a coluna indexada "filial" e extrai do snapshot apenas
+  // os campos necessários (o snapshot completo tem ~230 kB por relatório).
   const numero=String(f.codigo).trim();
-  const prefixo=`${numero}%`;
-  const result=await supabaseClient
-    .from('relatorios_perdas')
-    .select('id,status,created_at,finalized_at,snapshot,created_by')
-    .or(`snapshot->entrada->>filial.ilike.${prefixo},snapshot->>filial.ilike.${prefixo}`)
-    .order('created_at',{ascending:false});
+  const CAMPOS='id,status,created_at,finalized_at,created_by,filial,'+
+    'snap_filial:snapshot->entrada->>filial,snap_filial2:snapshot->>filial,'+
+    'snap_auditor:snapshot->entrada->>auditor,snap_auditor2:snapshot->>auditor,'+
+    'snap_encerramento:snapshot->encerramento';
+  const [porColuna,legado]=await Promise.all([
+    supabaseClient.from('relatorios_perdas').select(CAMPOS).like('filial',`${numero}%`).order('created_at',{ascending:false}),
+    // relatórios antigos sem a coluna "filial" preenchida (poucos registros)
+    supabaseClient.from('relatorios_perdas').select(CAMPOS).is('filial',null).order('created_at',{ascending:false})
+  ]);
+  const result={error:porColuna.error||legado.error,data:[...(porColuna.data||[]),...(legado.data||[])]};
 
   if(result.error){
     $('historico').innerHTML=`<div class="text-sm text-red-600">Erro ao carregar histórico: ${escapeHtml(result.error.message)}</div>`;
     return;
   }
 
-  // Mantém a validação exata no navegador para impedir que, por exemplo,
-  // a filial 123 receba relatórios da filial 1234.
-  const relatorios=(result.data||[]).filter(r=>{
-    const snap=r.snapshot || {};
-    const entrada=snap.entrada || {};
-    const valor=entrada.filial ?? snap.filial ?? '';
-    const raw=String(valor).trim();
+  // Validação exata (a filial 123 não pode receber relatórios da 1234).
+  const relatorios=result.data.map(r=>({
+    ...r,
+    snapshot:{
+      entrada:{filial:r.snap_filial,auditor:r.snap_auditor},
+      filial:r.snap_filial2,
+      auditor:r.snap_auditor2,
+      encerramento:r.snap_encerramento
+    }
+  })).filter(r=>{
+    const raw=String(r.filial ?? r.snap_filial ?? r.snap_filial2 ?? '').trim();
     return raw === numero || raw.startsWith(numero+' —') || raw.startsWith(numero+' -') || raw.startsWith(numero+' –');
-  });
+  }).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
 
   // Busca os nomes dos usuários criadores sem impedir a exibição do histórico
   // caso a política de acesso (RLS) não permita consultar todos os profiles.
@@ -474,13 +553,25 @@ async function excluirFilial(){
   }
 
   fecharModal();
+  listaFiliaisCache=listaFiliaisCache.filter(x=>x.id!==currentFilial.id);
+  gravarCache(listaFiliaisCache);
+  renderChipsUF();
+  renderListaFiliais();
   currentFilial=null;
   $('resultado').classList.add('hidden');
   setStatus('Filial excluída do cadastro. Os relatórios históricos foram preservados.');
 }
 
 $('buscarBtn').addEventListener('click',buscarFilial);
-$('filtroFiliais').addEventListener('input',renderListaFiliais);
+let filtroTimer=null;
+$('filtroFiliais').addEventListener('input',()=>{clearTimeout(filtroTimer);filtroTimer=setTimeout(renderListaFiliais,120);});
+$('chipsUF').addEventListener('click',event=>{
+  const chip=event.target.closest('[data-uf]');
+  if(!chip) return;
+  ufAtiva=chip.dataset.uf;
+  renderChipsUF();
+  renderListaFiliais();
+});
 $('listaFiliais').addEventListener('click',event=>{
   const botao=event.target.closest('[data-filial-codigo]');
   if(!botao) return;
@@ -502,10 +593,12 @@ $('logoutBtn').addEventListener('click',()=>{
 
 (async()=>{
   try{
+    // Usuário e lista carregam em paralelo (a lista usa cache da sessão quando disponível).
+    const listaPromise=carregarListaFiliais();
     const ok=await carregarUsuario();
     if(ok){
       $('numeroFilial').focus();
-      await carregarListaFiliais();
+      await listaPromise;
     }
   }catch(error){
     console.error('Erro ao iniciar Filiais:',error);
