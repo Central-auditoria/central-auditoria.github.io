@@ -1711,9 +1711,10 @@ function ler(){
   parsed = parsePlataforma(texto);
   el('plataformaPreview').innerHTML = '';
   if(!parsed.ciclos.length){
+    const avisosErro = parsed.avisos.join(' ');
     parsed = null;
     el('plataformaAplicar').disabled = true;
-    setStatus('Não encontrei linhas de ciclo no texto. Selecione e copie a tabela inteira, com as colunas nesta ordem: ' + COLUNAS_ESPERADAS + '.', true);
+    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa). Sem cabeçalho, use a ordem: ' + COLUNAS_ESPERADAS + '.', true);
     return;
   }
   setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira abaixo e clique em "Aplicar nos campos".`);

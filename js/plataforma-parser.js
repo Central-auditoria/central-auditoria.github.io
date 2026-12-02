@@ -1,5 +1,6 @@
 // Leitor do texto copiado da tabela "Inventário" da plataforma da empresa.
-// Ordem esperada das colunas (como exibidas na plataforma):
+// Se o texto colado trouxer a linha de cabeçalho, as colunas são identificadas pelo nome
+// (a ordem não importa). Sem cabeçalho, assume a ordem padrão da plataforma:
 //   % Falta | % Sobra | Ciclo | Falta + Sobra | % Danificado | % Vencido |
 //   Danificado + Vencido | Meta Operacional | Desvio | % Indicador Operacional | Faturamento
 // Funciona com texto separado por TAB (cópia de tabela) ou por espaços/linhas.
@@ -41,6 +42,52 @@ export function rotuloCiclo(ano, ciclo) {    // (2026, 3) -> "2026-03"
   return `${ano}-${String(ciclo).padStart(2, '0')}`;
 }
 
+
+function semAcento(t) {
+  return String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Identifica a coluna pelo nome do cabeçalho. Retorna a chave do campo ou null.
+function campoDoCabecalho(nome) {
+  const h = semAcento(nome);
+  if (!h) return null;
+  if (h === 'ciclo') return 'ciclo';
+  if (h.includes('faturam')) return 'faturamento';
+  if (h.startsWith('meta')) return 'meta';
+  if (h.includes('desvio')) return 'desvio';
+  if (h.includes('indicador')) return 'indicador';
+  if (h.includes('+') && h.includes('falta')) return 'faltaSobra';
+  if (h.includes('danific') && (h.includes('+') || !h.startsWith('%'))) return 'danifVenc';
+  if (h.includes('venc') && h.includes('+')) return 'danifVenc';
+  if (h.replace('% ', '%') === '%danificado') return 'danificado';
+  if (h.replace('% ', '%') === '%vencido') return 'vencido';
+  if (h.replace('% ', '%') === '%falta') return 'falta';
+  if (h.replace('% ', '%') === '%sobra') return 'sobra';
+  return null;
+}
+
+// Lê linhas separadas por TAB usando o cabeçalho. Retorna null se não houver cabeçalho utilizável.
+function lerPorCabecalho(original) {
+  const linhas = original.split(/\r?\n/);
+  let idxCab = -1, mapa = null;
+  for (let i = 0; i < linhas.length; i++) {
+    const celulas = linhas[i].split('\t').map(c => c.trim());
+    if (celulas.length < 2 || !celulas.some(c => semAcento(c) === 'ciclo')) continue;
+    const m = celulas.map(campoDoCabecalho);
+    if (m.includes('ciclo') && m.includes('faturamento')) { idxCab = i; mapa = m; break; }
+  }
+  if (!mapa) return null;
+  const linhasDados = [];
+  for (let i = idxCab + 1; i < linhas.length; i++) {
+    const celulas = linhas[i].split('\t').map(c => c.trim());
+    if (celulas.length < mapa.length) continue;
+    const reg = {};
+    mapa.forEach((campo, j) => { if (campo && !(campo in reg)) reg[campo] = celulas[j]; });
+    if (reg.ciclo && RE_CICLO.test(reg.ciclo)) linhasDados.push(reg);
+  }
+  return { mapa, linhasDados };
+}
+
 export function parsePlataforma(texto) {
   const original = limpar(texto);
   const avisos = [];
@@ -57,8 +104,36 @@ export function parsePlataforma(texto) {
     }
   }
 
-  const tokens = original.split(/[\t\r\n ]+/).filter(Boolean);
   const ciclos = new Map();
+
+  // 1) Preferencial: usa os nomes do cabeçalho (a ordem das colunas não importa)
+  const porCab = lerPorCabecalho(original);
+  if (porCab) {
+    const tem = campo => porCab.mapa.includes(campo);
+    const faltando = ['faturamento', 'indicador'].filter(c => !tem(c)).map(c => ({ faturamento: 'Faturamento', indicador: '% Indicador Operacional' }[c]));
+    if (!tem('danifVenc') && !(tem('danificado') && tem('vencido'))) faltando.push('Danificado + Vencido');
+    if (faltando.length) avisos.push('Coluna(s) não encontrada(s) no cabeçalho colado: ' + faltando.join(', ') + '.');
+    for (const r of porCab.linhasDados) {
+      try {
+        const m = r.ciclo.match(RE_CICLO);
+        const ano = Number(m[1]), cic = Number(m[2]);
+        if (cic < 1 || cic > 13 || ciclos.has(r.ciclo)) continue;
+        const p = c => (r[c] !== undefined && RE_PCT.test(r[c])) ? pct(r[c]) : null;
+        const dv = p('danifVenc') ?? ((p('danificado') ?? 0) + (p('vencido') ?? 0));
+        const fat = r.faturamento !== undefined && RE_FAT.test(limpar(r.faturamento).replace(/\s/g, '')) ? fatNum(limpar(r.faturamento)) : NaN;
+        if (Number.isNaN(fat) || p('indicador') === null) { avisos.push(`Linha do ciclo ${r.ciclo} sem faturamento/indicador legíveis: ignorada.`); continue; }
+        ciclos.set(r.ciclo, {
+          codigo: r.ciclo, ano, ciclo: cic, rotulo: rotuloCiclo(ano, cic),
+          falta: p('falta'), sobra: p('sobra'), faltaSobra: p('faltaSobra'),
+          danificado: p('danificado'), vencido: p('vencido'), danifVenc: dv,
+          meta: p('meta') ?? 0.006, desvio: p('desvio'), indicador: p('indicador'), faturamento: fat,
+        });
+      } catch (e) { avisos.push(`Linha do ciclo ${r.ciclo} não pôde ser lida.`); }
+    }
+  }
+
+  // 2) Alternativa: sem cabeçalho, assume a ordem padrão da plataforma
+  const tokens = ciclos.size ? [] : original.split(/[\t\r\n ]+/).filter(Boolean);
 
   for (let i = 0; i < tokens.length; i++) {
     const m = tokens[i].match(RE_CICLO);
@@ -89,7 +164,7 @@ export function parsePlataforma(texto) {
 
   // Conferência de consistência: Danificado + Vencido ≈ coluna Danificado+Vencido
   for (const c of lista) {
-    if (Math.abs((c.danificado + c.vencido) - c.danifVenc) > 0.00025) {
+    if (c.danificado !== null && c.vencido !== null && Math.abs((c.danificado + c.vencido) - c.danifVenc) > 0.00025) {
       avisos.push(`Ciclo ${c.rotulo}: % Danificado + % Vencido não bate com a coluna Danificado + Vencido. Confira as colunas coladas.`);
     }
   }
