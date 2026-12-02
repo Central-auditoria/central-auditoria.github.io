@@ -408,17 +408,17 @@ button,.file{border:0;border-radius:10px;padding:12px 16px;font-weight:700;curso
       @media(max-width:720px){.import-plat .plat-grid{grid-template-columns:1fr}}
     </style>
     <div class="plat-head">
-      <div><h2>Importar da plataforma</h2><div class="sub">Copie o título da filial e a tabela de ciclos em <b>Inventário</b> e cole abaixo. A leitura é automática.</div></div>
+      <div><h2>Importar dados do Voãi</h2><div class="sub">No Voãi, abra a filial em <b>Inventário</b>. Copie o <b>nome da filial</b> (no topo) e <b>toda a tabela da Árvore de dados</b>, e cole abaixo. A leitura é automática.</div></div>
       <details class="plat-ordem" id="platOrdemBox">
         <summary>⚙ Ordem das colunas</summary>
-        <p class="sub" style="margin:8px 0">Da esquerda para a direita, qual coluna da plataforma cada posição representa (usada quando a cópia não traz o cabeçalho). Fica salva neste navegador.</p>
+        <p class="sub" style="margin:8px 0">Da esquerda para a direita, qual coluna do Voãi cada posição representa (usada quando a cópia não traz o cabeçalho). Fica salva neste navegador.</p>
         <div id="platOrdem" class="plat-ordem-grid"></div>
         <div class="actions-row" style="margin-top:8px"><button class="secondary" type="button" id="platOrdemMais">+ Coluna</button><button class="secondary" type="button" id="platOrdemMenos">− Coluna</button><button class="secondary" type="button" id="platOrdemPadrao">Restaurar padrão</button></div>
         <div id="platOrdemAviso" class="plat-warn" style="display:none"></div>
       </details>
     </div>
     <div class="plat-entry">
-      <textarea class="pastebox" id="plataformaPaste" placeholder="Cole aqui o texto copiado da plataforma…"></textarea>
+      <textarea class="pastebox" id="plataformaPaste" placeholder="Cole aqui o nome da filial e a tabela da Árvore de dados copiados do Voãi…"></textarea>
       <div class="plat-entry-actions"><button class="secondary" id="plataformaLer" type="button">Ler dados</button><button class="primary" id="plataformaAplicar" type="button" disabled>Aplicar nos campos</button></div>
     </div>
     <div class="import-status" id="plataformaStatus"></div>
@@ -1808,14 +1808,14 @@ function renderTabela(){
 function ler(){
   if(!podeEditar()) return;
   const texto = el('plataformaPaste').value;
-  if(!texto.trim()){ setStatus('Cole o texto copiado da plataforma.', true); return; }
+  if(!texto.trim()){ setStatus('Cole o nome da filial e a tabela da Árvore de dados copiados do Voãi.', true); return; }
   parsed = parsePlataforma(texto, ordemColunas);
   el('plataformaPreview').innerHTML = '';
   if(!parsed.ciclos.length){
     const avisosErro = parsed.avisos.join(' ');
     parsed = null;
     el('plataformaAplicar').disabled = true;
-    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. Copie a tabela com a linha de cabeçalho (nomes das colunas) e ao menos estas colunas: Ciclo, Faturamento, % Indicador Operacional e Danificado + Vencido (a ordem não importa com cabeçalho). Sem cabeçalho, ajuste a ordem das colunas no quadro acima (padrão: ' + COLUNAS_ESPERADAS + ').', true);
+    setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. No Voãi, copie o nome da filial e toda a tabela da Árvore de dados (as linhas com os ciclos, como 20263) e cole de novo. Se a ordem das colunas for diferente da padrão, ajuste em "⚙ Ordem das colunas" (padrão: ' + COLUNAS_ESPERADAS + ').', true);
     return;
   }
   setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira e clique em "Aplicar nos campos".`);
