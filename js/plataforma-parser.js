@@ -1,21 +1,25 @@
 // Leitor do texto copiado da tabela "Inventário" da plataforma da empresa.
 // Se o texto colado trouxer a linha de cabeçalho, as colunas são identificadas pelo nome
-// (a ordem não importa). Sem cabeçalho, assume a ordem padrão da plataforma:
-//   % Falta | % Sobra | Ciclo | Falta + Sobra | % Danificado | % Vencido |
-//   Danificado + Vencido | Meta Operacional | Desvio | % Indicador Operacional | Faturamento
-// Funciona com texto separado por TAB (cópia de tabela) ou por espaços/linhas.
+// (a ordem não importa). Sem cabeçalho (o caso da cópia da tabela da plataforma), usa a ordem configurada;
+// o padrão é a ordem real da tela (ver ORDEM_PADRAO). Aceita texto separado por TAB (cópia de tabela)
+// ou por espaços/linhas; com TAB, cada célula é um valor (o status pode ter espaços).
 
 export const CAMPOS = {
-  falta: '% Falta', sobra: '% Sobra', ciclo: 'Ciclo', faltaSobra: 'Falta + Sobra',
+  ciclo: 'Ciclo', status: 'Status', dataBalanco: 'Data de balanço', dataTransmissao: 'Dt. Transmissão',
+  dias: 'Dias', periodo: '% Período',
+  falta: '% Falta', sobra: '% Sobra', faltaSobra: 'Falta + Sobra',
   danificado: '% Danificado', vencido: '% Vencido', danifVenc: 'Danificado + Vencido',
   meta: 'Meta Operacional', desvio: 'Desvio', indicador: '% Indicador Operacional', faturamento: 'Faturamento',
 };
-// Ordem padrão da plataforma (null = coluna ignorada)
-export const ORDEM_PADRAO = ['falta','sobra','ciclo','faltaSobra','danificado','vencido','danifVenc','meta','desvio','indicador','faturamento'];
+// Campos informativos (texto livre, não são usados nem validados)
+const LIVRES = new Set(['status', 'dataBalanco', 'dataTransmissao', 'dias', 'periodo']);
+// Ordem padrão da plataforma, na ordem em que as colunas aparecem na tela
+export const ORDEM_PADRAO = ['ciclo','status','dataBalanco','dataTransmissao','dias','periodo',
+  'falta','sobra','faltaSobra','danificado','vencido','danifVenc','meta','desvio','indicador','faturamento'];
 
 export const COLUNAS_ESPERADAS =
-  '% Falta, % Sobra, Ciclo, Falta + Sobra, % Danificado, % Vencido, Danificado + Vencido, ' +
-  'Meta Operacional, Desvio, % Indicador Operacional, Faturamento';
+  'Ciclo, Status, Data de balanço, Dt. Transmissão, Dias, % Período, % Falta, % Sobra, Falta + Sobra, ' +
+  '% Danificado, % Vencido, Danificado + Vencido, Meta Operacional, Desvio, % Indicador Operacional, Faturamento';
 
 const RE_PCT = /^-?\d+(?:\.\d{3})*(?:,\d+)?%$|^-?\d+(?:\.\d+)?%$/;
 const RE_FAT = /^R?\$?-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$|^R?\$?-?\d+(?:,\d{1,2})?$/;
@@ -142,9 +146,9 @@ export function parsePlataforma(texto, ordemColunas = null) {
 
   // 2) Sem cabeçalho: usa a ordem de colunas configurada (padrão: ordem original da plataforma)
   const ordem = Array.isArray(ordemColunas) && ordemColunas.includes('ciclo') ? ordemColunas : ORDEM_PADRAO;
-  const tokens = ciclos.size ? [] : original.split(/[\t\r\n ]+/).filter(Boolean);
+  const separador = original.includes('\t') ? /[\t\r\n]+/ : /[\r\n ]+/;
+  const tokens = ciclos.size ? [] : original.split(separador).map(t => t.trim()).filter(Boolean);
   const N = ordem.length, iCiclo = ordem.indexOf('ciclo');
-  const ehPct = c => c === null || c === undefined ? false : c !== 'faturamento' && c !== 'ciclo';
 
   for (let i = 0; i < tokens.length; i++) {
     const m = tokens[i].match(RE_CICLO);
@@ -154,7 +158,7 @@ export function parsePlataforma(texto, ordemColunas = null) {
     const ini = i - iCiclo;
     if (ini < 0 || ini + N > tokens.length) continue;
     const linha = tokens.slice(ini, ini + N);
-    const valida = ordem.every((campo, k) => !campo || campo === 'ciclo' ||
+    const valida = ordem.every((campo, k) => !campo || campo === 'ciclo' || LIVRES.has(campo) ||
       (campo === 'faturamento' ? RE_FAT.test(linha[k]) : RE_PCT.test(linha[k])));
     if (!valida) {
       avisos.push(`Linha do ciclo ${tokens[i]} não combina com a ordem de colunas configurada e foi ignorada.`);
