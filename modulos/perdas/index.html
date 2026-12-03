@@ -1840,7 +1840,13 @@ function ler(){
     setStatus((avisosErro ? avisosErro + ' ' : '') + 'Não consegui ler as linhas de ciclo. No Voai, copie o nome da filial e toda a tabela da Árvore de dados (as linhas com os ciclos, como 20263) e cole de novo. Se a ordem das colunas for diferente da padrão, ajuste em "⚙ Ordem das colunas" (padrão: ' + COLUNAS_ESPERADAS + ').', true);
     return;
   }
-  setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira e clique em "Aplicar nos campos".`);
+  const ignorados = parsed.avisos.filter(a => /foi ignorada|ignorada\./.test(a));
+  if(ignorados.length){
+    // um ciclo que não pôde ser lido muda qual é o "atual": avisa em destaque
+    setStatus(`Atenção: ${ignorados[0]} Confira os ciclos escolhidos antes de aplicar.`, true);
+  }else{
+    setStatus(`${parsed.ciclos.length} ciclo(s) encontrado(s). Confira e clique em "Aplicar nos campos".`);
+  }
   renderPreview();
 }
 
