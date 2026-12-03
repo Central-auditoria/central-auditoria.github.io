@@ -23,6 +23,8 @@ export const COLUNAS_ESPERADAS =
 
 const RE_PCT = /^-?\d+(?:\.\d{3})*(?:,\d+)?%$|^-?\d+(?:\.\d+)?%$/;
 const RE_FAT = /^R?\$?-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$|^R?\$?-?\d+(?:,\d{1,2})?$/;
+// Campo sem dado na plataforma (ex.: "--"): a coluna existe, mas o valor não
+const RE_VAZIO = /^(?:-{1,3}|—|–|n\/?a|s\/?d)$/i;
 const RE_CICLO = /^(20\d{2})(\d{1,2})$/;
 const RE_FILIAL = /^\s*(?:filial\s*:?\s*)?(\d{1,4})\s*[-–—]\s*([A-Za-z]{2})\s*[-–—]\s*(.+?)\s*$/i;
 
@@ -159,7 +161,7 @@ export function parsePlataforma(texto, ordemColunas = null) {
     if (ini < 0 || ini + N > tokens.length) continue;
     const linha = tokens.slice(ini, ini + N);
     const valida = ordem.every((campo, k) => !campo || campo === 'ciclo' || LIVRES.has(campo) ||
-      (campo === 'faturamento' ? RE_FAT.test(linha[k]) : RE_PCT.test(linha[k])));
+      RE_VAZIO.test(linha[k]) || (campo === 'faturamento' ? RE_FAT.test(linha[k]) : RE_PCT.test(linha[k])));
     if (!valida) {
       avisos.push(`Linha do ciclo ${tokens[i]} não combina com a ordem de colunas configurada e foi ignorada.`);
       continue;
@@ -168,14 +170,14 @@ export function parsePlataforma(texto, ordemColunas = null) {
     if (ciclos.has(codigo)) continue;
     const r = {};
     ordem.forEach((campo, k) => { if (campo) r[campo] = linha[k]; });
-    const p = c => r[c] !== undefined ? pct(r[c]) : null;
+    const p = c => (r[c] !== undefined && RE_PCT.test(r[c])) ? pct(r[c]) : null;
     const dv = p('danifVenc') ?? ((p('danificado') !== null && p('vencido') !== null) ? p('danificado') + p('vencido') : null);
     ciclos.set(codigo, {
       codigo, ano, ciclo: cic, rotulo: rotuloCiclo(ano, cic),
       falta: p('falta'), sobra: p('sobra'), faltaSobra: p('faltaSobra'),
       danificado: p('danificado'), vencido: p('vencido'), danifVenc: dv,
       meta: p('meta') ?? 0.006, desvio: p('desvio'), indicador: p('indicador'),
-      faturamento: r.faturamento !== undefined ? fatNum(r.faturamento) : NaN,
+      faturamento: (r.faturamento !== undefined && RE_FAT.test(r.faturamento)) ? fatNum(r.faturamento) : NaN,
       lido: ordem.map((campo, k) => ({ campo, valor: linha[k] })),
     });
   }
