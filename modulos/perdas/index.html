@@ -1589,6 +1589,7 @@ function exportCurrentDivergenciasXlsx(){
   }));
   const ws=XLSX.utils.json_to_sheet(rows);
   ws['!cols']=[{wch:16},{wch:48},{wch:28},{wch:14},{wch:12},{wch:14},{wch:16},{wch:16}];
+  ws['!autofilter']={ref:ws['!ref']}; // já sai com filtro no cabeçalho
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Divergencias Atual');
   const ciclo=(currentReport?.cicloAtual||$('cicloAtual')?.value||'atual').toString().replace(/[^a-z0-9_-]/gi,'_');
